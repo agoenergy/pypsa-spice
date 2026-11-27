@@ -1694,16 +1694,16 @@ def check_and_create_global_template_csv(
                 shutil.copy2(source_path, target_path)
 
 
-if __name__ == "__main__":
-    snakemake: Any = globals().get("snakemake")
-    if snakemake is None:
-        from _helpers import mock_snakemake  # pylint: disable=ungrouped-imports
+def build_skeleton(configurations: dict, data_root: str = "data"):
+    """Create the input folders and CSV templates for a new project or scenario.
 
-        snakemake = mock_snakemake("build_skeleton")
-    # Getting global config params
-    configure_logging(snakemake)
-    configurations = snakemake.params.config
-
+    Parameters
+    ----------
+    configurations : dict
+        Content of base_config.yaml.
+    data_root : str
+        Folder that contains the data sub-folders, by default "data".
+    """
     # Country names from the configuration file
     cfg_countries = configurations["base_configs"]["regions"].keys()
     cfg_nodes = []
@@ -1719,7 +1719,8 @@ if __name__ == "__main__":
 
     # Skeleton porject folder path
     project_folder_path = (
-        "data/"
+        data_root
+        + "/"
         + configurations["path_configs"]["data_folder_name"]
         + "/"
         + configurations["path_configs"]["project_name"]
@@ -1976,7 +1977,7 @@ if __name__ == "__main__":
 
     # ==================================== Transport ===================================
 
-    bus_df = create_buses(
+    create_buses(
         countries=cfg_countries,
         nodes=cfg_nodes,
         bus_types=TRANSPORT_BUS_TYPES,
@@ -2007,4 +2008,14 @@ if __name__ == "__main__":
     )
 
     # =============== Create a scenario config file in the scenario folder =============
-    build_scenario_config_file(configurations)
+    build_scenario_config_file(configurations, data_root=data_root)
+
+
+if __name__ == "__main__":
+    snakemake: Any = globals().get("snakemake")
+    if snakemake is None:
+        from _helpers import mock_snakemake  # pylint: disable=ungrouped-imports
+
+        snakemake = mock_snakemake("build_skeleton")
+    configure_logging(snakemake)
+    build_skeleton(snakemake.params.config)
