@@ -9,6 +9,14 @@ target-version = ['py311']
 [tool.isort]
 profile = "black"
 
+# pytest: allows tests to import the scripts, e.g. "from build_skeleton import ..."
+[tool.pytest.ini_options]
+pythonpath = ["scripts"]
+
+# Pylance/pyright (VS Code): finds these imports, so they are not flagged as missing
+[tool.pyright]
+extraPaths = ["scripts"]
+
 [tool.pylint.main]
 fail-under = 9.5
 disable = ["fixme", "import-error", "line-too-long", "protected-access"]
