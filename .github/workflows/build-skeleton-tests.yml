@@ -19,7 +19,7 @@ on:
       - "pyproject.toml"
       - ".github/workflows/build-skeleton-tests.yml"
   push:
-    branches: [main, develop, test/build-skeleton]
+    branches: [main, develop]
     paths:
       - "scripts/build_skeleton.py"
       - "scripts/build_scenario_config.py"
