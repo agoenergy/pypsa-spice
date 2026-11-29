@@ -13,10 +13,6 @@ profile = "black"
 [tool.pytest.ini_options]
 pythonpath = ["scripts"]
 
-# Pylance/pyright (VS Code): finds these imports, so they are not flagged as missing
-[tool.pyright]
-extraPaths = ["scripts"]
-
 [tool.pylint.main]
 fail-under = 9.5
 disable = ["fixme", "import-error", "line-too-long", "protected-access"]
