@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: PyPSA-SPICE Developers
+
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# Runs the build_skeleton tests, only when a file they depend on changes.
+
+name: build_skeleton tests
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "scripts/build_skeleton.py"
+      - "scripts/build_scenario_config.py"
+      - "scripts/_helpers.py"
+      - "data/global_input_template/**"
+      - "tests/test_build_skeleton.py"
+      - "envs/environment.yaml"
+      - "pyproject.toml"
+      - ".github/workflows/build-skeleton-tests.yml"
+  push:
+    branches: [main, develop, test/build-skeleton]
+    paths:
+      - "scripts/build_skeleton.py"
+      - "scripts/build_scenario_config.py"
+      - "scripts/_helpers.py"
+      - "data/global_input_template/**"
+      - "tests/test_build_skeleton.py"
+      - "envs/environment.yaml"
+      - "pyproject.toml"
+      - ".github/workflows/build-skeleton-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.11"
+      - run: python -m pip install pip==25.2
+      - run: >
+          python -m pip install
+          pandas==2.3.1
+          numpy==1.26.4
+          pyyaml==6.0.3
+          ruamel.yaml==0.18.17
+          plotly==6.3.0
+          progressbar2==4.5.0
+          snakemake==9.9.0
+          pytest==8.4.1
+      - run: python -m pytest tests/test_build_skeleton.py
