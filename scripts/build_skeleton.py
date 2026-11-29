@@ -1411,6 +1411,9 @@ def update_availability(
         List of node names with this format: "country_region"
     """
     availability_df = pd.read_csv(save_path)
+    # New rows only get country, node and technology; the hourly values are filled
+    # in at the end. Each new block is placed before the earlier ones, as before.
+    new_rows = []
 
     for country in countries:
         node_tech_list = [
@@ -1419,21 +1422,24 @@ def update_availability(
             "EVCH-PUB",
             "EVCH-PRV",
         ]
-        country_availability_df = pd.DataFrame(columns=availability_df.columns)
-        country_availability_df["country"] = [country] * len(node_tech_list)
-        country_availability_df["node"] = [country] * len(node_tech_list)
-        country_availability_df["technology"] = node_tech_list
-        availability_df = pd.concat([country_availability_df, availability_df], axis=0)
+        country_availability_df = pd.DataFrame(
+            {"country": country, "node": country, "technology": node_tech_list}
+        )
+        new_rows.insert(0, country_availability_df)
 
     for node in nodes:
         node_tech_list = ["PHOT", "WTON", "RTPV", "WTOF", "CSP", "SWHT", "HROR"]
-        country_availability_df = pd.DataFrame(columns=availability_df.columns)
-        country_availability_df["node"] = [node] * len(node_tech_list)
-        country_availability_df["country"] = country_availability_df["node"].apply(
-            lambda x: x.split("_")[0]
+        country_availability_df = pd.DataFrame(
+            {"country": node.split("_")[0], "node": node, "technology": node_tech_list}
         )
-        country_availability_df["technology"] = node_tech_list
-        availability_df = pd.concat([country_availability_df, availability_df], axis=0)
+        new_rows.insert(0, country_availability_df)
+
+    # Leave out the template rows when there are none, to avoid joining empty tables
+    if not availability_df.empty:
+        new_rows.append(availability_df)
+    availability_df = pd.concat(new_rows, axis=0).reindex(
+        columns=availability_df.columns
+    )
 
     availability_df = availability_df.fillna("Please fill here")
     availability_df.to_csv(save_path, index=False)
