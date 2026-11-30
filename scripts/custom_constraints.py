@@ -375,11 +375,9 @@ def re_pow_generation_constraint(
                 & (df[bus_name].str.contains("HVELEC"))
             ].index
             if not res_gen.empty:
-                # Get var and weights
+                # Get var and weights (weights are per snapshot, not per asset)
                 gen_var = n.model[f"{c}-{p_gen}"].loc[:, res_gen]
-                weight_gen = (
-                    n.snapshot_weightings["objective"].reindex(df.index).to_xarray()
-                )
+                weight_gen = n.snapshot_weightings["objective"]
                 if c == "Link":
                     eff = xr.DataArray(df.loc[res_gen, "efficiency"])
                     lhs += (weight_gen * gen_var.mul(eff)).sum().sum()
