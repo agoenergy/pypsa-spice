@@ -156,7 +156,7 @@ custom_constraints:
       method: static # (9)!
     res_generation: # (10)!
       activate: true
-      math_symbol: "<=" # (11)!
+      math_symbol: ">=" # (11)!
       res_generation_share: # (12)!
         2030: 0.25
         2035: 0.35
@@ -189,7 +189,7 @@ custom_constraints:
       activate: false
     res_generation: 
       activate: true
-      math_symbol: "<="
+      math_symbol: ">="
       res_generation_share:
         2030: 0.1
         2035: 0.2

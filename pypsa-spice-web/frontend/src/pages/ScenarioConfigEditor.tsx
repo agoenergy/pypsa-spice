@@ -556,9 +556,9 @@ function ConstraintField({
     return (
       <Field>
         <span>Comparison</span>
-        <select value={String(value || "<=")} onChange={(event) => onChange(event.target.value)}>
-          <option value="<=">At most (≤)</option>
+        <select value={String(value || ">=")} onChange={(event) => onChange(event.target.value)}>
           <option value=">=">At least (≥)</option>
+          <option value="<=">At most (≤)</option>
           <option value="==">Exactly (=)</option>
         </select>
       </Field>

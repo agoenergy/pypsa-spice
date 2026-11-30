@@ -232,7 +232,7 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
                 "res_generation": CommentedMap(
                     {
                         "activate": False,
-                        "math_symbol": DoubleQuotedScalarString("<="),
+                        "math_symbol": DoubleQuotedScalarString(">="),
                         "res_generation_share": CommentedMap({}),
                     }
                 ),
