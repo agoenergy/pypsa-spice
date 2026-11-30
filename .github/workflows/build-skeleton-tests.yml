@@ -43,12 +43,12 @@ jobs:
       - run: python -m pip install pip==25.2
       - run: >
           python -m pip install
-          pandas==2.3.1
           numpy==1.26.4
-          pyyaml==6.0.3
-          ruamel.yaml==0.18.17
+          pandas==2.3.1
           plotly==6.3.0
           progressbar2==4.5.0
+          pytest==9.1.1
+          pyyaml==6.0.3
+          ruamel-yaml==0.18.17
           snakemake==9.9.0
-          pytest==8.4.1
       - run: python -m pytest tests/test_build_skeleton.py
