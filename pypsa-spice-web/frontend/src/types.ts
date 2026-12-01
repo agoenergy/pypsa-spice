@@ -193,7 +193,17 @@ export interface InputCheckProblem {
   message: string;
 }
 
+/** One check of the input consistency check: what it covers and how many problems it found. */
+export interface InputCheckItem {
+  title: string;
+  detail: string;
+  level: "error" | "unfilled";
+  problem_count: number;
+}
+
 export interface InputCheckResult {
+  files_checked: number;
+  checks: InputCheckItem[];
   errors: InputCheckProblem[];
   unfilled: InputCheckProblem[];
 }

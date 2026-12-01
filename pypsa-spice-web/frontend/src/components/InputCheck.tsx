@@ -6,10 +6,10 @@ import workspaceFeedbackStyles from "./WorkspaceFeedback.module.scss";
 import styles from "./InputCheck.module.scss";
 import Button from "./Button";
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, ListChecks, PencilLine } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ListChecks, PencilLine, XCircle } from "lucide-react";
 
 import { checkScenarioInputs } from "../api";
-import type { InputCheckProblem, InputCheckResult, InputSelection } from "../types";
+import type { InputCheckItem, InputCheckProblem, InputCheckResult, InputSelection } from "../types";
 
 // Messages about several files have no file name.
 const SEVERAL_FILES = "Several files";
@@ -73,16 +73,21 @@ export default function InputCheck({ selection }: { selection: InputSelection })
         ) : error ? (
           <div className={[workspaceFeedbackStyles["notice"], workspaceFeedbackStyles["error"]].join(" ")}>{error}</div>
         ) : passed ? (
-          <div className={[workspaceFeedbackStyles["notice"], workspaceFeedbackStyles["success"]].join(" ")}>
-            <CheckCircle2 aria-hidden="true" />
-            All input files match base_config.yaml and are filled in.
-          </div>
+          <>
+            <div className={[workspaceFeedbackStyles["notice"], workspaceFeedbackStyles["success"]].join(" ")}>
+              <CheckCircle2 aria-hidden="true" />
+              All {result.checks.length} checks passed on {plural(result.files_checked, "file")}: the inputs match
+              base_config.yaml and are filled in.
+            </div>
+            <CheckList checks={result.checks} />
+          </>
         ) : result ? (
           <>
             <p className={styles["input-check-summary"]}>
               {plural(result.errors.length, "error")} in {plural(errorGroups.length, "file")} ·{" "}
               {plural(unfilledGroups.length, "file")} not filled yet
             </p>
+            <CheckList checks={result.checks} />
             {errorGroups.length > 0 && (
               <ProblemGroup
                 title="Errors"
@@ -108,6 +113,28 @@ export default function InputCheck({ selection }: { selection: InputSelection })
         )}
       </div>
     </section>
+  );
+}
+
+/** Lists every check with what it covers, and whether it passed or how many problems it found. */
+function CheckList({ checks }: { checks: InputCheckItem[] }) {
+  return (
+    <ul className={styles["check-list"]}>
+      {checks.map((check) => {
+        const passed = check.problem_count === 0;
+        const tone = passed ? "passed" : check.level;
+        return (
+          <li key={check.title} className={styles[tone]}>
+            {passed ? <CheckCircle2 aria-label="Passed" /> : <XCircle aria-label="Failed" />}
+            <div>
+              <strong>{check.title}</strong>
+              {!passed && <span> · {plural(check.problem_count, "problem")}</span>}
+              <p>{check.detail}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

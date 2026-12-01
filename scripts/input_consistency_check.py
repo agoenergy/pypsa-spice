@@ -366,12 +366,98 @@ def check_filled_values(
     return errors, unfilled
 
 
+def run_checks(
+    tables: dict[str, pd.DataFrame],
+    fill_columns: dict[str, list[str]],
+    base_configs: dict,
+) -> list[dict[str, Any]]:
+    """Run all checks on the tables and describe what each one checked.
+
+    Parameters
+    ----------
+    tables : dict[str, pd.DataFrame]
+        Tables from read_input_tables().
+    fill_columns : dict[str, list[str]]
+        Columns to fill by file, from find_fill_columns().
+    base_configs : dict
+        base_configs from base_config.yaml, with years, currency and regions.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        One dict per check: "title", "detail" (what it checks, with the values from
+        base_config.yaml), "level" ("error", or "unfilled" for the last check) and
+        "problems" (messages; empty if the check passed).
+    """
+    years = ", ".join(str(year) for year in base_configs["years"])
+    currency = base_configs["currency"]
+    regions = base_configs["regions"]
+    node_count = sum(len(country_regions) for country_regions in regions.values())
+    filled_errors, unfilled = check_filled_values(tables, fill_columns)
+    return [
+        {
+            "title": "Files",
+            "detail": f"All {len(fill_columns)} files that build_skeleton creates "
+            "exist.",
+            "level": "error",
+            "problems": check_files_exist(tables, fill_columns),
+        },
+        {
+            "title": "Years",
+            "detail": f"Files with years have exactly the modelled years {years}.",
+            "level": "error",
+            "problems": check_years(tables, base_configs["years"]),
+        },
+        {
+            "title": "Currency",
+            "detail": f"All cost columns (cap, fom, vom, fuel_cost) are in {currency}.",
+            "level": "error",
+            "problems": check_currency(tables, currency),
+        },
+        {
+            "title": "Regions",
+            "detail": f"All {len(regions)} countries ({', '.join(regions)}) and their "
+            f"{node_count} nodes have buses in every buses.csv.",
+            "level": "error",
+            "problems": check_regions(tables, regions),
+        },
+        {
+            "title": "Buses",
+            "detail": "Every bus used is defined once in a buses.csv, required bus "
+            "columns are filled, and node and country match the bus.",
+            "level": "error",
+            "problems": check_buses(tables),
+        },
+        {
+            "title": "Unique names",
+            "detail": "No component name appears twice (per year in files with a "
+            "year column).",
+            "level": "error",
+            "problems": check_unique_names(tables),
+        },
+        {
+            "title": "Values",
+            "detail": "Filled cells in the columns marked 'Please fill here' hold "
+            "numbers (TRUE/FALSE/1/0 in *_extendable columns, any text in source).",
+            "level": "error",
+            "problems": filled_errors,
+        },
+        {
+            "title": "Filled in",
+            "detail": "No cell in those columns still holds 'Please fill here' or is "
+            "empty.",
+            "level": "unfilled",
+            "problems": unfilled,
+        },
+    ]
+
+
 def find_problems(
     tables: dict[str, pd.DataFrame],
     fill_columns: dict[str, list[str]],
     base_configs: dict,
 ) -> tuple[list[str], list[str]]:
-    """Run all checks on the tables.
+    """Run all checks on the tables and return their problems.
 
     Parameters
     ----------
@@ -387,16 +473,12 @@ def find_problems(
     tuple[list[str], list[str]]
         Errors and not filled yet messages; both empty if the inputs are complete.
     """
-    filled_errors, unfilled = check_filled_values(tables, fill_columns)
-    errors = (
-        check_files_exist(tables, fill_columns)
-        + check_years(tables, base_configs["years"])
-        + check_currency(tables, base_configs["currency"])
-        + check_regions(tables, base_configs["regions"])
-        + check_buses(tables)
-        + check_unique_names(tables)
-        + filled_errors
-    )
+    errors, unfilled = [], []
+    for check in run_checks(tables, fill_columns, base_configs):
+        if check["level"] == "error":
+            errors += check["problems"]
+        else:
+            unfilled += check["problems"]
     return errors, unfilled
 
 
@@ -450,7 +532,7 @@ def check_scenario(
     project_name: str,
     input_scenario_name: str,
     base_config_path: Path = ROOT / "base_config.yaml",
-) -> dict[str, list[dict[str, str]]]:
+) -> dict[str, Any]:
     """Check one scenario with the base_configs from base_config.yaml, for the apps.
 
     The apps let users pick any project and scenario in the data folder; the years,
@@ -469,8 +551,12 @@ def check_scenario(
 
     Returns
     -------
-    dict[str, list[dict[str, str]]]
-        "errors" and "unfilled" problems, each a list of {"file": ..., "message": ...}.
+    dict[str, Any]
+        - "files_checked": number of CSV files read.
+        - "checks": one {"title", "detail", "level", "problem_count"} per check, in
+          the order they run; a check passed if its problem_count is 0.
+        - "errors" and "unfilled": the problems, each a list of
+          {"file": ..., "message": ...}.
 
     Examples
     --------
@@ -487,10 +573,35 @@ def check_scenario(
             "input_scenario_name": input_scenario_name,
         }
     )
-    errors, unfilled = check_inputs(configurations, data_root=str(ROOT / "data"))
+    data_root = str(ROOT / "data")
+    tables = read_input_tables(configurations, data_root)
+    checks = run_checks(
+        tables, find_fill_columns(configurations), configurations["base_configs"]
+    )
     return {
-        "errors": [split_file(message) for message in errors],
-        "unfilled": [split_file(message) for message in unfilled],
+        "files_checked": len(tables),
+        # What each check covered and whether it passed, to show in the apps
+        "checks": [
+            {
+                "title": check["title"],
+                "detail": check["detail"],
+                "level": check["level"],
+                "problem_count": len(check["problems"]),
+            }
+            for check in checks
+        ],
+        "errors": [
+            split_file(message)
+            for check in checks
+            if check["level"] == "error"
+            for message in check["problems"]
+        ],
+        "unfilled": [
+            split_file(message)
+            for check in checks
+            if check["level"] == "unfilled"
+            for message in check["problems"]
+        ],
     }
 
 

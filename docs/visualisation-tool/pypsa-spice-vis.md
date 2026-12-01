@@ -36,7 +36,9 @@ After running, you will be able to see a local web link/url in the terminal. Sim
 
 Open the **Check inputs** page from the top navigation, select the project and input scenario in the sidebar and press **Check inputs**. The app runs the same input consistency check as the model, using the years, currency and regions in `base_config.yaml`. It takes a few seconds.
 
-- If everything is fine, a green message says that the input data passed the check.
+The page lists all checks with what each one covers, using the values from `base_config.yaml`, and marks each as passed (green) or with the number of problems it found: files, years, currency, regions, buses, unique names, values, and filled-in cells.
+
+- If everything is fine, a green message says how many checks passed on how many files.
 - **Errors** are mistakes that must be fixed before running the model, such as wrong years or currency, regions without buses, undefined buses, duplicate names or text where numbers belong. They are listed in red, grouped by file.
 - **Unfilled files** still have cells with `Please fill here` or empty cells. They are listed below the errors, grouped by file. A new skeleton has many of them.
 

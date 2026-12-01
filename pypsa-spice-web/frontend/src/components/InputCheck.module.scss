@@ -91,3 +91,39 @@ SPDX-License-Identifier: GPL-2.0-or-later
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
+.check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+}
+.check-list > li {
+  padding: 9px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+.check-list > li:last-child {
+  border-bottom: 0;
+}
+.check-list > li > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.check-list > li.passed > svg {
+  color: var(--green);
+}
+.check-list > li.error > svg {
+  color: var(--danger);
+}
+.check-list > li.unfilled > svg {
+  color: var(--orange);
+}
+.check-list p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}

@@ -50,6 +50,27 @@ def render_problems_by_file(problems: list[dict[str, str]], is_error: bool) -> N
                     st.warning(message, icon=":material/edit_note:")
 
 
+def render_checks(checks: list[dict]) -> None:
+    """Render every check with what it covers, and whether it passed.
+
+    Parameters
+    ----------
+    checks : list[dict]
+        Checks from check_scenario, each with "title", "detail", "level" and
+        "problem_count".
+    """
+    for check in checks:
+        count = check["problem_count"]
+        if count == 0:
+            status = ":green[:material/check_circle:]"
+            title = f"**{check['title']}**"
+        else:
+            color = "red" if check["level"] == "error" else "orange"
+            status = f":{color}[:material/cancel:]"
+            title = f"**{check['title']}** · {count} problem{'s' if count > 1 else ''}"
+        st.markdown(f"{status} {title}  \n{check['detail']}")
+
+
 def main() -> None:
     """Render the input check page for the scenario selected in the sidebar."""
     st.title(":material/fact_check: Check inputs")
@@ -79,15 +100,21 @@ def main() -> None:
         st.info("Press **Check inputs** to check the selected scenario.")
         return
 
-    errors = stored["result"]["errors"]
-    unfilled = stored["result"]["unfilled"]
+    result = stored["result"]
+    errors = result["errors"]
+    unfilled = result["unfilled"]
     if not errors and not unfilled:
         st.success(
-            f"All input data of {selection[2]} passed the check.",
+            f"All {len(result['checks'])} checks passed on {result['files_checked']} "
+            f"files of {selection[2]}: the inputs match `base_config.yaml` and are "
+            "filled in.",
             icon=":material/check_circle:",
         )
+        render_checks(result["checks"])
         return
 
+    # Overview of all checks first, then the problems file by file
+    render_checks(result["checks"])
     if errors:
         st.subheader(f":red[:material/error: Errors ({len(errors)})]")
         st.markdown("Fix these before running the model.")

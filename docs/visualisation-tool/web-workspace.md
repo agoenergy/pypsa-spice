@@ -57,8 +57,12 @@ The check runs the same tests as `snakemake -c1 input_consistency_check` on the 
 workspace bar and the global inputs, using the years, currency, and regions from `base_config.yaml`.
 It takes a few seconds.
 
-- If everything is fine, a green message says that all input files match `base_config.yaml` and are filled in.
-- Otherwise the panel lists, file by file:
+The panel lists all checks with what each one covers, using the values from `base_config.yaml`, and marks each as
+passed or with the number of problems it found: files, years, currency, regions, buses, unique names, values, and
+filled-in cells.
+
+- If everything is fine, a green message says how many checks passed on how many files.
+- Otherwise, below the list of checks, the panel lists the problems file by file:
     - **Errors**: mistakes to fix, for example wrong years or currency, regions without buses, undefined buses,
       duplicate names, or text where a number belongs.
     - **Not filled yet**: files with cells that are empty or still hold "Please fill here".
