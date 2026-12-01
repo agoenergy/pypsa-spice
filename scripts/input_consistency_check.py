@@ -1,0 +1,449 @@
+# SPDX-FileCopyrightText: PyPSA-SPICE Developers
+
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Check that the input files of a scenario match base_config.yaml and are filled in.
+
+Run it after ``build_skeleton`` and again after filling in the CSV files:
+
+    snakemake -c1 input_consistency_check
+
+It checks the global input files and the files of the scenario set in
+``base_config.yaml`` (``path_configs``) and logs two kinds of problems:
+
+- errors: the files don't match ``base_config.yaml`` (years, currency, regions), buses
+  are missing, names are duplicated, or a cell that should hold a number holds text.
+- not filled yet: cells that still hold "Please fill here" or are empty.
+
+The columns that must be filled are the ones that ``build_skeleton`` fills with
+"Please fill here". To find them, a reference skeleton is built from the same
+configuration in a temporary folder.
+"""
+
+import logging
+import re
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+from _helpers import configure_logging, mock_snakemake
+from build_skeleton import build_skeleton
+
+logger = logging.getLogger(__name__)
+
+# Text that build_skeleton writes into cells the user still has to fill in
+PLACEHOLDER = "Please fill here"
+# Columns that refer to buses; only bus2 and bus3 may be empty
+BUS_COLUMNS = ["bus", "bus0", "bus1", "bus2", "bus3"]
+REQUIRED_BUS_COLUMNS = ["bus", "bus0", "bus1"]
+# Columns that name a component and must be unique (per year, if there's a year column)
+NAME_COLUMNS = ["name", "link", "store"]
+# Fill-in columns that hold free text instead of numbers
+TEXT_COLUMNS = ["source"]
+# Values allowed in *_extendable columns (lower case); PyPSA reads 1/0 as True/False
+BOOLEAN_VALUES = ["true", "false", "1", "0"]
+# Cost columns include the currency, e.g. cap__eur_mw or fuel_cost__usd_mwh
+COST_COLUMN = re.compile(r"^(cap|fom|vom|fuel_cost)__([a-z]+)_")
+# Year columns in scenario files, e.g. p_nom_max_2030 or 2030 in decommission files
+YEAR_COLUMN = re.compile(r"(?:^|_)(\d{4})$")
+# Number of rows or cells shown in one message
+MAX_EXAMPLES = 5
+
+
+def input_folder(configurations: dict, data_root: str) -> Path:
+    """Return the input folder of the project set in configurations."""
+    paths = configurations["path_configs"]
+    return Path(data_root) / paths["data_folder_name"] / paths["project_name"] / "input"
+
+
+def read_input_tables(configurations: dict, data_root: str) -> dict[str, pd.DataFrame]:
+    """Read the global input CSVs and the scenario CSVs as text.
+
+    Parameters
+    ----------
+    configurations : dict
+        Content of base_config.yaml.
+    data_root : str
+        Folder that contains the data sub-folders, e.g. "data".
+
+    Returns
+    -------
+    dict[str, pd.DataFrame]
+        Tables by path relative to the input folder, e.g. "scenario_01/power/buses.csv".
+        All cells are strings; empty cells are "".
+    """
+    folder = input_folder(configurations, data_root)
+    scenario = configurations["path_configs"]["input_scenario_name"]
+    files = sorted(folder.glob("global_input/*.csv")) + sorted(
+        folder.glob(f"{scenario}/*/*.csv")
+    )
+    return {
+        file.relative_to(folder).as_posix(): pd.read_csv(
+            file, dtype=str, keep_default_na=False
+        )
+        for file in files
+    }
+
+
+def find_fill_columns(configurations: dict) -> dict[str, list[str]]:
+    """Return the columns that build_skeleton asks users to fill, for each file.
+
+    Builds a reference skeleton from configurations in a temporary folder and returns
+    the columns that hold "Please fill here", by path relative to the input folder.
+    """
+    with tempfile.TemporaryDirectory() as reference_root:
+        build_skeleton(configurations=configurations, data_root=reference_root)
+        reference = read_input_tables(configurations, reference_root)
+    return {
+        name: list(df.columns[(df == PLACEHOLDER).any()])
+        for name, df in reference.items()
+    }
+
+
+def describe_rows(mask: pd.Series) -> str:
+    """Return the CSV line numbers where mask is True, e.g. "rows 2, 5 and 3 more"."""
+    # +2: one line for the header, and pandas counts from 0
+    lines = [str(index + 2) for index in mask[mask].index]
+    text = ", ".join(lines[:MAX_EXAMPLES])
+    if len(lines) > MAX_EXAMPLES:
+        text += f" and {len(lines) - MAX_EXAMPLES} more"
+    return f"rows {text}"
+
+
+def check_files_exist(
+    tables: dict[str, pd.DataFrame], fill_columns: dict[str, list[str]]
+) -> list[str]:
+    """Return an error for each file that build_skeleton creates but is missing."""
+    return [f"{name}: file is missing" for name in fill_columns if name not in tables]
+
+
+def check_years(tables: dict[str, pd.DataFrame], years: list[int]) -> list[str]:
+    """Check that each file has exactly the years from base_config.yaml.
+
+    Years are in a "year" column (e.g. loads.csv, power_plant_costs.csv) or, in the
+    scenario files, at the end of column names (e.g. p_nom_max_2030). The
+    decommission files must have all years after the first one; a column for the
+    first year is allowed but not needed.
+
+    Parameters
+    ----------
+    tables : dict[str, pd.DataFrame]
+        Tables from read_input_tables().
+    years : list[int]
+        Modelled years from base_config.yaml, e.g. [2025, 2030, 2035].
+
+    Returns
+    -------
+    list[str]
+        One error message per file with missing or unexpected years.
+    """
+    errors = []
+    expected = {str(year) for year in years}
+    for name, df in tables.items():
+        # Years found per group: "year" for the year column, the column name without
+        # the year for year columns, e.g. "p_nom_max_" for p_nom_max_2030
+        found = {"year column": set(df["year"])} if "year" in df.columns else {}
+        # Hourly profiles in global_input have columns 0-8759, which aren't years
+        if not name.startswith("global_input/"):
+            for column in df.columns:
+                match = YEAR_COLUMN.search(column)
+                if match:
+                    prefix = column[: match.start(1)] or "year"
+                    found.setdefault(f"{prefix} columns", set()).add(match.group(1))
+
+        # Plants are only decommissioned after the base year
+        if name.endswith("decommission_capacity.csv"):
+            required = {str(year) for year in years[1:]}
+        else:
+            required = expected
+        for group, group_years in found.items():
+            missing = sorted(required - group_years)
+            unexpected = sorted(group_years - expected)
+            if missing:
+                errors.append(
+                    f"{name}: {group} miss years from base_config.yaml: {missing}"
+                )
+            if unexpected:
+                errors.append(
+                    f"{name}: {group} have years not in base_config.yaml: {unexpected}"
+                )
+    return errors
+
+
+def check_currency(tables: dict[str, pd.DataFrame], currency: str) -> list[str]:
+    """Check that all cost columns use the currency from base_config.yaml.
+
+    Cost columns are cap__, fom__, vom__ and fuel_cost__ columns, e.g. cap__eur_mw.
+    """
+    errors = []
+    for name, df in tables.items():
+        for column in df.columns:
+            match = COST_COLUMN.match(column)
+            if match and match.group(2) != currency.lower():
+                errors.append(
+                    f"{name}: column {column} is not in {currency}, the currency in "
+                    "base_config.yaml"
+                )
+    return errors
+
+
+def check_regions(tables: dict[str, pd.DataFrame], regions: dict) -> list[str]:
+    """Check that every country and node from base_config.yaml has buses.
+
+    Parameters
+    ----------
+    tables : dict[str, pd.DataFrame]
+        Tables from read_input_tables().
+    regions : dict
+        base_configs.regions from base_config.yaml, e.g. {"XY": ["NR", "CE"]}.
+
+    Returns
+    -------
+    list[str]
+        One error message per buses.csv file with missing countries or nodes.
+    """
+    errors = []
+    countries = set(regions)
+    nodes = {
+        f"{country}_{region}" for country in regions for region in regions[country]
+    }
+    for name, df in tables.items():
+        if not name.endswith("/buses.csv"):
+            continue
+        missing_countries = sorted(countries - set(df["country"]))
+        missing_nodes = sorted(nodes - set(df["node"]))
+        if missing_countries:
+            errors.append(f"{name}: no buses for countries {missing_countries}")
+        if missing_nodes:
+            errors.append(f"{name}: no buses for nodes {missing_nodes}")
+    return errors
+
+
+def check_buses(tables: dict[str, pd.DataFrame]) -> list[str]:
+    """Check that buses are defined once and that every bus used is defined.
+
+    Also checks that the required bus columns are filled, and that the node and
+    country of each row match its bus (bus XY_NR_HVELEC belongs to XY and XY_NR).
+    """
+    errors = []
+    # Every bus is defined only once, across all buses.csv files of the scenario
+    bus_rows = pd.concat(
+        df for name, df in tables.items() if name.endswith("/buses.csv")
+    )
+    duplicated = sorted(set(bus_rows.loc[bus_rows["bus"].duplicated(), "bus"]))
+    if duplicated:
+        errors.append(f"buses defined more than once in buses.csv: {duplicated}")
+    all_buses = set(bus_rows["bus"])
+
+    for name, df in tables.items():
+        # Every bus used is defined in a buses.csv file
+        for column in BUS_COLUMNS:
+            if column not in df.columns:
+                continue
+            empty = df[column] == ""
+            if column in REQUIRED_BUS_COLUMNS and empty.any():
+                errors.append(f"{name}: {column} is empty in {describe_rows(empty)}")
+            unknown = sorted(set(df.loc[~empty, column]) - all_buses)
+            if unknown:
+                errors.append(f"{name}: {column} has buses not in buses.csv: {unknown}")
+
+        # The node and the country match the bus name
+        if "bus" not in df.columns:
+            continue
+        for column in ["node", "country"]:
+            if column in df.columns:
+                mismatch = pd.Series(
+                    [
+                        not bus.startswith(f"{value}_")
+                        for value, bus in zip(df[column], df["bus"])
+                    ],
+                    index=df.index,
+                    dtype=bool,
+                )
+                if mismatch.any():
+                    errors.append(
+                        f"{name}: {column} doesn't match the bus in "
+                        f"{describe_rows(mismatch)}"
+                    )
+    return errors
+
+
+def check_unique_names(tables: dict[str, pd.DataFrame]) -> list[str]:
+    """Check that names are unique; files with a year column have one row per year."""
+    errors = []
+    for name, df in tables.items():
+        for column in NAME_COLUMNS:
+            if column in df.columns:
+                keys = [column, "year"] if "year" in df.columns else [column]
+                duplicated = df.duplicated(keys)
+                if duplicated.any():
+                    names = sorted(set(df.loc[duplicated, column]))
+                    errors.append(f"{name}: {column} appears more than once: {names}")
+    return errors
+
+
+def find_wrong_types(cells: pd.Series) -> pd.Series:
+    """Return the filled cells whose value doesn't fit their column.
+
+    Parameters
+    ----------
+    cells : pd.Series
+        Filled cell values as strings, indexed by (row, column).
+
+    Returns
+    -------
+    pd.Series
+        The cells that aren't numbers, except TRUE/FALSE/1/0 in *_extendable columns
+        and any text in TEXT_COLUMNS.
+    """
+    column_names = pd.Series(cells.index.get_level_values(1), index=cells.index)
+    is_text = column_names.isin(TEXT_COLUMNS)
+    is_boolean = column_names.str.endswith("_extendable")
+    is_number = pd.to_numeric(cells, errors="coerce").notna()
+    valid = (
+        is_text
+        | (is_boolean & cells.str.strip().str.lower().isin(BOOLEAN_VALUES))
+        | (~is_text & ~is_boolean & is_number)
+    )
+    return cells[~valid]
+
+
+def check_filled_values(
+    tables: dict[str, pd.DataFrame], fill_columns: dict[str, list[str]]
+) -> tuple[list[str], list[str]]:
+    """Check the values in the columns that build_skeleton asks users to fill.
+
+    Values must be numbers, except TRUE/FALSE/1/0 in *_extendable columns and free
+    text in the source column. Cells with "Please fill here" or empty cells are not
+    filled yet.
+
+    Parameters
+    ----------
+    tables : dict[str, pd.DataFrame]
+        Tables from read_input_tables().
+    fill_columns : dict[str, list[str]]
+        Columns to fill by file, from find_fill_columns().
+
+    Returns
+    -------
+    tuple[list[str], list[str]]
+        Errors (values of the wrong type) and not filled yet messages, one per file.
+    """
+    errors, unfilled = [], []
+    for name, columns in fill_columns.items():
+        # Missing files and year columns are reported by the other checks
+        columns = [column for column in columns if column in tables.get(name, {})]
+        if not columns:
+            continue
+
+        # One value per cell, indexed by (row, column)
+        cells = tables[name][columns].stack()
+        is_unfilled = cells.str.strip().isin(["", PLACEHOLDER])
+        if is_unfilled.any():
+            unfilled_columns = cells[is_unfilled].index.get_level_values(1).unique()
+            unfilled.append(
+                f"{name}: {is_unfilled.sum()} cells not filled yet in "
+                f"{len(unfilled_columns)} columns, e.g. "
+                f"{list(unfilled_columns[:MAX_EXAMPLES])}"
+            )
+
+        # Check the type of the filled cells, based on the column name
+        wrong = find_wrong_types(cells[~is_unfilled])
+        if not wrong.empty:
+            examples = [
+                f"row {row + 2}, {column}: '{value}'"
+                for (row, column), value in wrong.head(MAX_EXAMPLES).items()
+            ]
+            errors.append(
+                f"{name}: {len(wrong)} cells should be numbers (or TRUE/FALSE/1/0 "
+                f"in *_extendable columns), e.g. {examples}"
+            )
+    return errors, unfilled
+
+
+def find_problems(
+    tables: dict[str, pd.DataFrame],
+    fill_columns: dict[str, list[str]],
+    base_configs: dict,
+) -> tuple[list[str], list[str]]:
+    """Run all checks on the tables.
+
+    Parameters
+    ----------
+    tables : dict[str, pd.DataFrame]
+        Tables from read_input_tables().
+    fill_columns : dict[str, list[str]]
+        Columns to fill by file, from find_fill_columns().
+    base_configs : dict
+        base_configs from base_config.yaml, with years, currency and regions.
+
+    Returns
+    -------
+    tuple[list[str], list[str]]
+        Errors and not filled yet messages; both empty if the inputs are complete.
+    """
+    filled_errors, unfilled = check_filled_values(tables, fill_columns)
+    errors = (
+        check_files_exist(tables, fill_columns)
+        + check_years(tables, base_configs["years"])
+        + check_currency(tables, base_configs["currency"])
+        + check_regions(tables, base_configs["regions"])
+        + check_buses(tables)
+        + check_unique_names(tables)
+        + filled_errors
+    )
+    return errors, unfilled
+
+
+def check_inputs(
+    configurations: dict, data_root: str = "data"
+) -> tuple[list[str], list[str]]:
+    """Run all checks on the scenario set in configurations and log the problems.
+
+    Parameters
+    ----------
+    configurations : dict
+        Content of base_config.yaml.
+    data_root : str
+        Folder that contains the data sub-folders, by default "data".
+
+    Returns
+    -------
+    tuple[list[str], list[str]]
+        Errors and not filled yet messages; both empty if the inputs are complete.
+
+    Examples
+    --------
+    >>> errors, unfilled = check_inputs(configurations)
+    >>> if not errors and not unfilled:
+    ...     logger.info("Inputs are ready")
+    """
+    tables = read_input_tables(configurations, data_root)
+    errors, unfilled = find_problems(
+        tables, find_fill_columns(configurations), configurations["base_configs"]
+    )
+
+    for message in errors:
+        logger.error(message)
+    for message in unfilled:
+        logger.warning(message)
+    summary = (
+        f"Checked {len(tables)} files in {input_folder(configurations, data_root)}: "
+        f"{len(errors)} errors, {len(unfilled)} files not filled in completely."
+    )
+    logger.info(summary)
+    return errors, unfilled
+
+
+def main():
+    """Check the inputs of the scenario set in base_config.yaml."""
+    snakemake: Any = globals().get("snakemake")
+    if snakemake is None:
+        snakemake = mock_snakemake("input_consistency_check")
+    configure_logging(snakemake)
+    check_inputs(snakemake.params.config)
+
+
+if __name__ == "__main__":
+    main()

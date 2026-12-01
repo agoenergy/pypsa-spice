@@ -2,9 +2,10 @@
 
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-# Runs the build_skeleton tests, only when a file they depend on changes.
+# Runs the build_skeleton and input_consistency_check tests, only when a file they
+# depend on changes.
 
-name: build_skeleton tests
+name: build_skeleton and input check tests
 
 on:
   pull_request:
@@ -13,6 +14,7 @@ on:
       - "scripts/build_skeleton.py"
       - "scripts/build_scenario_config.py"
       - "scripts/_helpers.py"
+      - "scripts/input_consistency_check.py"
       - "data/global_input_template/**"
       - "tests/test_build_skeleton.py"
       - "envs/environment.yaml"
@@ -24,6 +26,7 @@ on:
       - "scripts/build_skeleton.py"
       - "scripts/build_scenario_config.py"
       - "scripts/_helpers.py"
+      - "scripts/input_consistency_check.py"
       - "data/global_input_template/**"
       - "tests/test_build_skeleton.py"
       - "envs/environment.yaml"
