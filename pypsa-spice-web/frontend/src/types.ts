@@ -187,6 +187,17 @@ export interface ScenarioComparisonResponse {
   sections: ScenarioDifferenceSection[];
 }
 
+/** One problem found by the input consistency check. `file` is relative to the project input folder, "" for several files. */
+export interface InputCheckProblem {
+  file: string;
+  message: string;
+}
+
+export interface InputCheckResult {
+  errors: InputCheckProblem[];
+  unfilled: InputCheckProblem[];
+}
+
 export interface ModelRunOptions {
   config_file: string;
   target: string;

@@ -22,7 +22,8 @@ directly on the files in the `data/` folder. It follows the modelling workflow:
     - **Compare inputs**: see configuration and input-data differences between two scenarios.
     - **Scenario configuration**: edit general settings, CO₂ management, and custom constraints in
       `scenario_config.yaml`.
-- **Review & run**: check the run, choose the solver and its settings, and start the Snakemake workflow.
+- **Review & run**: check the input files, check the run, choose the solver and its settings, and start the
+  Snakemake workflow.
 - **Results & analysis**: explore Power, Industry, Transport, Emissions, and Costs results, and compare two runs.
 - **Dashboard builder**: combine result charts into custom dashboards, stored in your browser.
 
@@ -48,5 +49,20 @@ Open <http://127.0.0.1:8000/ui/> in your browser. Press `Ctrl+C` in the terminal
 
 The first start installs the frontend packages and builds the interface, which takes a minute.
 Later starts rebuild the interface only when it has changed, for example after `git pull`.
+
+## Check the inputs of a scenario (beta)
+
+Before you run the model, open **Review & run** and select **Check inputs** in the **Input check** panel.
+The check runs the same tests as `snakemake -c1 input_consistency_check` on the scenario selected in the
+workspace bar and the global inputs, using the years, currency, and regions from `base_config.yaml`.
+It takes a few seconds.
+
+- If everything is fine, a green message says that all input files match `base_config.yaml` and are filled in.
+- Otherwise the panel lists, file by file:
+    - **Errors**: mistakes to fix, for example wrong years or currency, regions without buses, undefined buses,
+      duplicate names, or text where a number belongs.
+    - **Not filled yet**: files with cells that are empty or still hold "Please fill here".
+
+File paths are relative to the project's `input` folder. Fix the files, then select **Check again**.
 
 Developer documentation for the web workspace is in `pypsa-spice-web/docs/overview.md`.

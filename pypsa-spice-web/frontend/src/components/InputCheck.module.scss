@@ -1,0 +1,93 @@
+/*
+SPDX-FileCopyrightText: PyPSA-SPICE Developers
+SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+@value notice from "./WorkspaceFeedback.module.scss";
+
+.input-check {
+  margin-bottom: 16px;
+}
+.input-check-body {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.input-check-body > .notice {
+  margin: 0;
+}
+.input-check-body code {
+  font:
+    var(--text-xs)/1.45 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.input-check-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.input-check-loading > span {
+  margin: 0;
+}
+.input-check-summary {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.problem-group h3 {
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.problem-group h3 svg {
+  width: 16px;
+  height: 16px;
+}
+.problem-group.error h3 svg {
+  color: var(--danger);
+}
+.problem-group.unfilled h3 svg {
+  color: var(--orange);
+}
+.problem-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.problem-group > ul {
+  border: 1px solid var(--line);
+}
+.problem-group > ul > li {
+  padding: 10px 14px;
+  border-left: 3px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.problem-group > ul > li:last-child {
+  border-bottom: 0;
+}
+.problem-group.error > ul > li {
+  border-left-color: var(--danger);
+}
+.problem-group.unfilled > ul > li {
+  border-left-color: var(--orange);
+}
+.problem-group > ul > li > code {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.problem-group li li {
+  margin-top: 4px;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}

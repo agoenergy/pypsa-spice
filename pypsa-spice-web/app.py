@@ -47,6 +47,7 @@ from scenario_runner import (
 from scenario_workspace import (
     ScenarioWorkspace,
     ScenarioWorkspaceError,
+    safe_segment,
 )
 
 HOST = "127.0.0.1"
@@ -58,6 +59,7 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = PACKAGE_DIR / "frontend"
 FRONTEND_DIST = FRONTEND_DIR / "dist"
 DATA_DIR = ROOT / "data"
+SCRIPTS_DIR = ROOT / "scripts"  # model scripts, e.g. input_consistency_check.py
 GRAPH_CONFIG = PACKAGE_DIR / "graph_settings.yaml"
 MAPPING_DIR = ROOT / "pypsa-spice-vis" / "setting"
 INPUT_CONFIG = MAPPING_DIR / "input_settings.yaml"
@@ -673,6 +675,33 @@ def compare_scenario_inputs(
             comparison,
         )
     )
+
+
+@app.get("/api/input/check")
+def check_scenario_inputs(dataset: str, project: str, scenario: str) -> JSONResponse:
+    """Run the input consistency check on a scenario against base_config.yaml.
+
+    A plain ``def`` so FastAPI runs the check, which takes several seconds, in its
+    thread pool. Returns ``{"errors": [...], "unfilled": [...]}``, each a list of
+    ``{"file": ..., "message": ...}`` with paths relative to the project's input folder.
+    """
+    try:
+        dataset = safe_segment(dataset, "data folder")
+        project = safe_segment(project, "project")
+        scenario = safe_segment(scenario, "scenario")
+    except ScenarioWorkspaceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    # Raises 404 when the scenario or its scenario_config.yaml does not exist
+    scenario_config_path(DATA_DIR, dataset, project, scenario)
+
+    # Import on first use: the model scripts load Snakemake, not needed at startup
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.append(str(SCRIPTS_DIR))
+    from input_consistency_check import (  # pylint: disable=import-outside-toplevel
+        check_scenario,
+    )
+
+    return JSONResponse(check_scenario(dataset, project, scenario))
 
 
 @app.put("/api/input/scenario-config")
