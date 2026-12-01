@@ -13,7 +13,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 from styles import use_flexo
 
-from scripts.get_params import GetParams
+from scripts.get_params import DATA_DIR, GetParams
 
 
 @st.cache_data
@@ -168,7 +168,7 @@ def initialize_paths() -> None:
         )
     except FileNotFoundError as exc:
         raise FileNotFoundError(
-            "Please ensure your working directory is at the pypsa-spice root level."
+            "Could not find the app settings or base_config.yaml in the repository."
         ) from exc
     except YAMLError as exc:
         raise ValueError(f"Invalid YAML configuration: {exc}") from exc
@@ -176,7 +176,7 @@ def initialize_paths() -> None:
     # Build path to project folder.
     path_configs = st.session_state.base_config["path_configs"]
     data_folder_root = os.path.join(
-        "data",
+        DATA_DIR,
         path_configs["data_folder_name"],
         path_configs["project_name"],
     )
@@ -209,8 +209,13 @@ if __name__ == "__main__":
         scenario_config_main, title="Scenario config", icon=":material/settings:"
     )
     in_page = st.Page(input_main, title="Input", icon=":material/input:")
+    check_page = st.Page(
+        "scripts/check_inputs.py", title="Check inputs", icon=":material/fact_check:"
+    )
     out_page = st.Page(output_main, title="Output", icon=":material/monitoring:")
-    pages = st.navigation([info_page, config_page, in_page, out_page], position="top")
+    pages = st.navigation(
+        [info_page, config_page, in_page, check_page, out_page], position="top"
+    )
     current_page_title = getattr(pages, "title", "")
 
     # Helper object for reading project/scenario/sector metadata.
@@ -232,7 +237,11 @@ if __name__ == "__main__":
         input_scenario_list = get_params.get_input_scenario_list(
             selected_project_name=st.session_state.project
         )
-        show_input_scenario: bool = current_page_title in {"Input", "Scenario config"}
+        show_input_scenario: bool = current_page_title in {
+            "Input",
+            "Scenario config",
+            "Check inputs",
+        }
 
         if show_input_scenario:
             # Input pages use an input scenario and sector selection.
@@ -248,7 +257,7 @@ if __name__ == "__main__":
                 index=0,
             )
             data_folder_root = os.path.join(
-                "data",
+                DATA_DIR,
                 st.session_state.data_folder_name,
                 st.session_state.project,
             )

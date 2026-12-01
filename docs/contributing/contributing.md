@@ -44,4 +44,4 @@ python -m pytest
 
 To run only the tests of one file, add its path, e.g. `python -m pytest tests/test_build_skeleton.py`.
 
-When you change `build_skeleton` or the files it uses, its tests also run automatically on GitHub for your pull request. Please make sure they pass, and add a test when you fix a bug, so it cannot come back unnoticed.
+When you change `build_skeleton`, `input_consistency_check` or the files they use, their tests also run automatically on GitHub for your pull request. Please make sure they pass, and add a test when you fix a bug, so it cannot come back unnoticed.

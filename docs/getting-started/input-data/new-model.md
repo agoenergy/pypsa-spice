@@ -147,6 +147,32 @@ To help you fill these files:
 - check [Global CSV template](global_csv_template.md) for default  file descriptions of country-level data.
 - see [Regional CSV template](regional_csv_template.md) for detailed file descriptions of region-level data.
 
+### Check your input files
+
+While you fill in the files, and before you run the model, check them with:
+
+```bash title="Check the input files"
+snakemake -c1 input_consistency_check
+```
+
+It checks the global input files and the files of the scenario set in `input_scenario_name`, and compares them with `base_config.yaml`. It reports two kinds of problems:
+
+- **Errors** are mistakes to fix:
+    - a file or a column that `build_skeleton` created is missing, or a file is empty
+    - an entry (e.g. a load or a technology's costs) misses a year from `years`, or a file has a year that isn't in `years`
+    - a cost column isn't in the `currency`
+    - a country or region from `regions` has no buses
+    - a bus is used but not defined in `buses.csv`
+    - a name appears twice
+    - a value in a column marked `Please fill here` isn't a number, or isn't `TRUE`, `FALSE`, `1` or `0` in the `p_nom_extendable` and `e_nom_extendable` columns. Other columns aren't checked.
+- **Not filled yet** lists the files that still have cells with `Please fill here` or empty cells.
+
+A new skeleton has no errors, but all its files are on the "not filled yet" list. Deleting rows, for example of technologies you don't need, isn't reported, and extra columns or extra CSV files are ignored. The files of sectors that aren't in `sector` must exist, but their values aren't checked.
+
+The problems are shown in the terminal and saved to `logs/input_consistency_check.log`. The check only reports them; it doesn't change your files or stop the workflow.
+
+You can also run the check for any project and scenario from the apps, which list the problems file by file: on the **Check inputs** page of [PyPSA-SPICE-Vis](../../visualisation-tool/pypsa-spice-vis.md#check-your-input-data), or in the **Input check** panel on the **Review & run** page of the [web workspace](../../visualisation-tool/web-workspace.md#check-the-inputs-of-a-scenario-beta). Both use the years, currency and regions in `base_config.yaml`.
+
 !!! Tip
     By default, the input structure considers large number of technologies represented in the model. If the particular technologies are not needed in your model, it is good practice to remove the input data for these technologies. You can also define your own technologies and customise the model accordingly.  
 

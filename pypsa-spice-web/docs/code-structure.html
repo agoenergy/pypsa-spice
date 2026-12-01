@@ -204,6 +204,7 @@ SPDX-License-Identifier: GPL-2.0-or-later
             <tr><td><code>/api/input/catalog</code><br><code>/api/input/table</code></td><td>Discover, filter, page, and update input CSVs.</td><td><code>PUT</code> writes one CSV atomically</td></tr>
             <tr><td><code>/api/input/scenario-config</code></td><td>Read or update editable YAML sections.</td><td><code>PUT</code> writes YAML atomically</td></tr>
             <tr><td><code>/api/input/compare</code></td><td>Calculate effective differences between two scenarios.</td><td>None</td></tr>
+            <tr><td><code>/api/input/check</code></td><td>Run <code>scripts/input_consistency_check.py</code> on a scenario and return errors and unfilled files.</td><td>None (builds a reference skeleton in a temporary folder)</td></tr>
             <tr><td><code>/api/input/workspace</code><br><code>/api/input/scenarios</code></td><td>Read worktree state and clone scenarios.</td><td><code>POST</code> creates one scenario folder</td></tr>
             <tr><td><code>/api/runs</code></td><td>Inspect, start, refresh, and cancel model runs.</td><td>Creates run artifacts and controls a process</td></tr>
           </tbody>
