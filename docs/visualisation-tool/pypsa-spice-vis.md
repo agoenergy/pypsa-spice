@@ -32,6 +32,16 @@ You can run streamlit app with the command below:
 
 After running, you will be able to see a local web link/url in the terminal. Simply open the link/url in your browser and you will be able to see the visualisations.
 
+### Check your input data
+
+Open the **Check inputs** page from the top navigation, select the project and input scenario in the sidebar and press **Check inputs**. The app runs the same input consistency check as the model, using the years, currency and regions in `base_config.yaml`. It takes a few seconds.
+
+- If everything is fine, a green message says that the input data passed the check.
+- **Errors** are mistakes that must be fixed before running the model, such as wrong years or currency, regions without buses, undefined buses, duplicate names or text where numbers belong. They are listed in red, grouped by file.
+- **Unfilled files** still have cells with `Please fill here` or empty cells. They are listed below the errors, grouped by file. A new skeleton has many of them.
+
+File names are relative to the project's `input` folder. After fixing the data, press **Check inputs** again.
+
 ## What charts are displayed in the tool by default
 
 The available charts and sections are listed in [List of charts and sections](../visualisation-tool/vis-sections-and-charts.md) which you will be able to see all of them in the browser if your model include all sectors (power+industry+transport).
