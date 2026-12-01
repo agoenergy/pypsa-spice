@@ -13,8 +13,8 @@ from build_skeleton import build_skeleton  # from scripts/, see pyproject.toml
 from input_consistency_check import (
     PLACEHOLDER,
     check_inputs,
-    find_fill_columns,
     find_problems,
+    find_skeleton_columns,
     read_input_tables,
 )
 
@@ -79,10 +79,10 @@ def fixture_tables(skeleton_tables):
     return {name: df.copy() for name, df in skeleton_tables.items()}
 
 
-@pytest.fixture(name="fill_columns", scope="module")
-def fixture_fill_columns():
-    """Return the columns that build_skeleton asks users to fill, by file."""
-    return find_fill_columns(load_test_config())
+@pytest.fixture(name="skeleton", scope="module")
+def fixture_skeleton():
+    """Return the columns of each file that build_skeleton creates."""
+    return find_skeleton_columns(load_test_config())
 
 
 # ---------------------------------- EXISTING PROJECT ----------------------------------
@@ -150,12 +150,12 @@ def test_new_scenario_keeps_global_files(tmp_path):
 
 
 # ------------------------------- INPUT CONSISTENCY CHECK ------------------------------
-def fill_in(tables, fill_columns):
+def fill_in(tables, skeleton):
     """Replace all "Please fill here" cells with valid values, as a user would."""
-    for name, columns in fill_columns.items():
+    for name, file_columns in skeleton.items():
         df = tables[name]
         # Columns that don't take numbers first, then numbers in all other cells
-        for column in columns:
+        for column in file_columns["fill"]:
             if column.endswith("_extendable"):
                 df[column] = df[column].replace(PLACEHOLDER, "TRUE")
             elif column == "source":
@@ -187,20 +187,20 @@ def test_new_skeleton_only_needs_filling(data_root, skeleton_tables):
             assert len(columns) == 1, f"{costs}: {cost} columns are {columns}"
 
 
-def test_filled_inputs_pass(tables, fill_columns):
+def test_filled_inputs_pass(tables, skeleton):
     """Filled-in inputs pass, also with deleted rows and 1/0 in *_extendable columns."""
-    tables = fill_in(tables, fill_columns)
+    tables = fill_in(tables, skeleton)
     tables[GENERATORS] = tables[GENERATORS].iloc[::2].reset_index(drop=True)
     tables[GENERATORS]["p_nom_extendable"] = "0"
 
-    problems = find_problems(tables, fill_columns, load_test_config()["base_configs"])
+    problems = find_problems(tables, skeleton, load_test_config()["base_configs"])
 
     assert problems == ([], [])
 
 
-def test_mistakes_are_errors(tables, fill_columns):
+def test_mistakes_are_errors(tables, skeleton):
     """Each kind of mistake is reported as an error."""
-    tables = fill_in(tables, fill_columns)
+    tables = fill_in(tables, skeleton)
     costs = "global_input/power_plant_costs.csv"
     generators = tables[GENERATORS]
     generators.loc[0, "p_nom"] = "about 100"
@@ -210,14 +210,17 @@ def test_mistakes_are_errors(tables, fill_columns):
     )
     tables[costs] = tables[costs].rename(columns={"cap__eur_mw": "cap__usd_mw"})
     tables[BUSES] = tables[BUSES][tables[BUSES]["node"] != "XY_SO"]
+    loads = f"{TEST_SCENARIO}/power/loads.csv"
+    tables[loads] = tables[loads].drop(index=0)  # one load misses a year
 
-    errors, _ = find_problems(tables, fill_columns, load_test_config()["base_configs"])
+    errors, _ = find_problems(tables, skeleton, load_test_config()["base_configs"])
 
     expected = [
         "about 100",  # text in a number column
-        "p_nom_max_ columns miss years from base_config.yaml: ['2027']",
+        "columns missing: ['p_nom_max_2027']",
+        "1 entry misses years from base_config.yaml",
         "cap__usd_mw",  # cost column in another currency
-        "no buses for nodes ['XY_SO']",
+        "no buses for node ['XY_SO']",
         "XY_SO_TYPO",  # bus that isn't defined
         "name appears more than once",
     ]

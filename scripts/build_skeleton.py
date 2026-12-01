@@ -25,9 +25,6 @@ from _helpers import (
 from build_scenario_config import build_scenario_config_file
 from pandas.errors import SettingWithCopyWarning
 
-warnings.simplefilter(action="ignore", category=SettingWithCopyWarning)
-warnings.simplefilter(action="ignore", category=FutureWarning)
-
 # Data definitions and helper functions
 
 # List of power bus types
@@ -2021,6 +2018,10 @@ def build_skeleton(configurations: dict, data_root: str = "data"):
 
 
 if __name__ == "__main__":
+    # Only when run as a script: importing build_skeleton must not change the
+    # warning settings of the importing app
+    warnings.simplefilter(action="ignore", category=SettingWithCopyWarning)
+    warnings.simplefilter(action="ignore", category=FutureWarning)
     snakemake: Any = globals().get("snakemake")
     if snakemake is None:
         from _helpers import mock_snakemake  # pylint: disable=ungrouped-imports
