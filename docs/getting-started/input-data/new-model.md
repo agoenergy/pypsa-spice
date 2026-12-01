@@ -147,6 +147,29 @@ To help you fill these files:
 - check [Global CSV template](global_csv_template.md) for default  file descriptions of country-level data.
 - see [Regional CSV template](regional_csv_template.md) for detailed file descriptions of region-level data.
 
+### Check your input files
+
+While you fill in the files, and before you run the model, check them with:
+
+```bash title="Check the input files"
+snakemake -c1 input_consistency_check
+```
+
+It checks the global input files and the files of the scenario set in `input_scenario_name`, and compares them with `base_config.yaml`. It reports two kinds of problems:
+
+- **Errors** are mistakes to fix:
+    - a year from `years` is missing, or a year isn't in `years`
+    - a cost column isn't in the `currency`
+    - a country or region from `regions` has no buses
+    - a bus is used but not defined in `buses.csv`
+    - a name appears twice
+    - a value isn't a number, or isn't `TRUE`, `FALSE`, `1` or `0` in the `p_nom_extendable` and `e_nom_extendable` columns
+- **Not filled yet** lists the files that still have cells with `Please fill here` or empty cells.
+
+A new skeleton has no errors, but all its files are on the "not filled yet" list. Deleting rows, for example of technologies you don't need, isn't reported.
+
+The problems are shown in the terminal and saved to `logs/input_consistency_check.log`. The check only reports them; it doesn't change your files or stop the workflow.
+
 !!! Tip
     By default, the input structure considers large number of technologies represented in the model. If the particular technologies are not needed in your model, it is good practice to remove the input data for these technologies. You can also define your own technologies and customise the model accordingly.  
 

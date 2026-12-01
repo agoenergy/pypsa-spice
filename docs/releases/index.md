@@ -18,6 +18,7 @@
 - Add load dumping generators to all buses (except CO~2~ buses) to avoid infeasibility when must-run generation exceeds the load, and report the buses with load shedding or load dumping in the post-analysis. ([:material-source-pull:126](https://github.com/agoenergy/pypsa-spice/pull/126) by @nhlong2701).
 - Add the PyPSA-SPICE web workspace (beta) in `pypsa-spice-web/`, a React and FastAPI interface to edit model inputs, compare scenario inputs, edit scenario configurations and solver settings, run the Snakemake workflow, and explore results and custom dashboards for a local project. ([:material-source-pull:127](https://github.com/agoenergy/pypsa-spice/pull/127) by @samarthiith and @nhlong2701).
 - Add pytest tests for `build_skeleton`, which run in CI when `build_skeleton` or the files it uses change. `build_skeleton` can now also be called as a function, `build_skeleton(configurations, data_root)`, without Snakemake. ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @sasa821)
+- Add the `input_consistency_check` rule to check the input files of a scenario against `base_config.yaml`: years, currency, regions and buses, unique names, and numbers in the columns marked `Please fill here`. Run it with `snakemake -c1 input_consistency_check` after building the skeleton and after filling in the files. See [Check your input files](../getting-started/input-data/new-model.md#check-your-input-files). ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @nhlong2701)
 
 ### Notes
 
