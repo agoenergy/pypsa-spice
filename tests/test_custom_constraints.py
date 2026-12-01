@@ -9,6 +9,7 @@ import pypsa
 import pytest
 from custom_constraints import (  # from scripts/
     add_energy_independence_constraint,
+    capacity_factor_constraint,
     re_pow_generation_constraint,
 )
 
@@ -174,3 +175,34 @@ def test_energy_independence_with_renewables():
     n.optimize.solve_model(solver_name="highs")
 
     assert n.generators.p_nom_opt["solar"] == pytest.approx(5)
+
+
+# ---------------------------------- CAPACITY FACTOR ----------------------------------
+@pytest.mark.parametrize("number_of_plants", [1, 2])
+def test_capacity_factor_of_extendable_plants(number_of_plants):
+    """CCGT plants should run at 50% capacity factor, regardless of how many there are.
+
+    Gas is cheaper than coal, so without the constraint the model builds 10 MW of gas
+    and runs it all the time (100%). With the constraint, it builds 20 MW of gas and
+    runs it half of the time (50%).
+    """
+    n = base_network()
+    for i in range(number_of_plants):
+        n.add(
+            "Generator",
+            f"gas_{i}",
+            bus="XY_HVELEC",
+            p_nom_extendable=True,
+            capital_cost=1,
+            type="CCGT",
+            country="XY",
+        )
+
+    n.optimize.create_model()
+    capacity_factor_constraint(n, "XY", cf_dict={"CCGT": 0.5})
+    n.optimize.solve_model(solver_name="highs")
+
+    gas = n.generators.index.str.startswith("gas")
+    generation = n.generators_t.p.loc[:, gas].sum().sum()
+    capacity = n.generators.p_nom_opt[gas].sum()
+    assert generation / (capacity * len(n.snapshots)) == pytest.approx(0.5)
