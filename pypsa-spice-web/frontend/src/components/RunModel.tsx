@@ -5,6 +5,7 @@ import editorPanelStyles from "./EditorPanel.module.scss";
 import workspaceFeedbackStyles from "./WorkspaceFeedback.module.scss";
 import styles from "./RunModel.module.scss";
 import Button from "./Button";
+import InputCheck from "./InputCheck";
 import { Field } from "./FormControls";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -258,6 +259,8 @@ export default function RunModel({
           </span>
         </div>
       </section>
+
+      <InputCheck key={`${selection.dataset}/${selection.project}/${selection.scenario}`} selection={selection} />
 
       <section className={styles["run-layout"]}>
         <form

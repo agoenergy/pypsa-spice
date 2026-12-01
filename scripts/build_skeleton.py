@@ -25,9 +25,6 @@ from _helpers import (
 from build_scenario_config import build_scenario_config_file
 from pandas.errors import SettingWithCopyWarning
 
-warnings.simplefilter(action="ignore", category=SettingWithCopyWarning)
-warnings.simplefilter(action="ignore", category=FutureWarning)
-
 # Data definitions and helper functions
 
 # List of power bus types
@@ -1411,6 +1408,9 @@ def update_availability(
         List of node names with this format: "country_region"
     """
     availability_df = pd.read_csv(save_path)
+    # New rows only get country, node and technology; the hourly values are filled
+    # in at the end. Each new block is placed before the earlier ones, as before.
+    new_rows = []
 
     for country in countries:
         node_tech_list = [
@@ -1419,21 +1419,24 @@ def update_availability(
             "EVCH-PUB",
             "EVCH-PRV",
         ]
-        country_availability_df = pd.DataFrame(columns=availability_df.columns)
-        country_availability_df["country"] = [country] * len(node_tech_list)
-        country_availability_df["node"] = [country] * len(node_tech_list)
-        country_availability_df["technology"] = node_tech_list
-        availability_df = pd.concat([country_availability_df, availability_df], axis=0)
+        country_availability_df = pd.DataFrame(
+            {"country": country, "node": country, "technology": node_tech_list}
+        )
+        new_rows.insert(0, country_availability_df)
 
     for node in nodes:
         node_tech_list = ["PHOT", "WTON", "RTPV", "WTOF", "CSP", "SWHT", "HROR"]
-        country_availability_df = pd.DataFrame(columns=availability_df.columns)
-        country_availability_df["node"] = [node] * len(node_tech_list)
-        country_availability_df["country"] = country_availability_df["node"].apply(
-            lambda x: x.split("_")[0]
+        country_availability_df = pd.DataFrame(
+            {"country": node.split("_")[0], "node": node, "technology": node_tech_list}
         )
-        country_availability_df["technology"] = node_tech_list
-        availability_df = pd.concat([country_availability_df, availability_df], axis=0)
+        new_rows.insert(0, country_availability_df)
+
+    # Leave out the template rows when there are none, to avoid joining empty tables
+    if not availability_df.empty:
+        new_rows.append(availability_df)
+    availability_df = pd.concat(new_rows, axis=0).reindex(
+        columns=availability_df.columns
+    )
 
     availability_df = availability_df.fillna("Please fill here")
     availability_df.to_csv(save_path, index=False)
@@ -1694,16 +1697,16 @@ def check_and_create_global_template_csv(
                 shutil.copy2(source_path, target_path)
 
 
-if __name__ == "__main__":
-    snakemake: Any = globals().get("snakemake")
-    if snakemake is None:
-        from _helpers import mock_snakemake  # pylint: disable=ungrouped-imports
+def build_skeleton(configurations: dict, data_root: str = "data"):
+    """Create the input folders and CSV templates for a new project or scenario.
 
-        snakemake = mock_snakemake("build_skeleton")
-    # Getting global config params
-    configure_logging(snakemake)
-    configurations = snakemake.params.config
-
+    Parameters
+    ----------
+    configurations : dict
+        Content of base_config.yaml.
+    data_root : str
+        Folder that contains the data sub-folders, by default "data".
+    """
     # Country names from the configuration file
     cfg_countries = configurations["base_configs"]["regions"].keys()
     cfg_nodes = []
@@ -1715,11 +1718,15 @@ if __name__ == "__main__":
         cfg_nodes += cfg_country_node_list
     # List of years
     cfg_years = configurations["base_configs"]["years"]
-    global_csv_skeletons_path = "data/global_input_template"
+    # Relative to the repository, so it works from any working directory
+    global_csv_skeletons_path = os.path.join(
+        os.path.dirname(__file__), "..", "data", "global_input_template"
+    )
 
     # Skeleton porject folder path
     project_folder_path = (
-        "data/"
+        data_root
+        + "/"
         + configurations["path_configs"]["data_folder_name"]
         + "/"
         + configurations["path_configs"]["project_name"]
@@ -1976,7 +1983,7 @@ if __name__ == "__main__":
 
     # ==================================== Transport ===================================
 
-    bus_df = create_buses(
+    create_buses(
         countries=cfg_countries,
         nodes=cfg_nodes,
         bus_types=TRANSPORT_BUS_TYPES,
@@ -2007,4 +2014,18 @@ if __name__ == "__main__":
     )
 
     # =============== Create a scenario config file in the scenario folder =============
-    build_scenario_config_file(configurations)
+    build_scenario_config_file(configurations, data_root=data_root)
+
+
+if __name__ == "__main__":
+    # Only when run as a script: importing build_skeleton must not change the
+    # warning settings of the importing app
+    warnings.simplefilter(action="ignore", category=SettingWithCopyWarning)
+    warnings.simplefilter(action="ignore", category=FutureWarning)
+    snakemake: Any = globals().get("snakemake")
+    if snakemake is None:
+        from _helpers import mock_snakemake  # pylint: disable=ungrouped-imports
+
+        snakemake = mock_snakemake("build_skeleton")
+    configure_logging(snakemake)
+    build_skeleton(snakemake.params.config)

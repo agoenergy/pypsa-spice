@@ -335,17 +335,20 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
         )
 
 
-def build_scenario_config_file(configurations: dict):
+def build_scenario_config_file(configurations: dict, data_root: str = "data"):
     """Combine all the functions of building scenario configuration file.
 
     Parameters
     ----------
     configurations :
         configurations from the snakemake workflow
+    data_root : str
+        Folder that contains the data sub-folders, by default "data".
     """
-    # Skeleton porject folder path
+    # Skeleton project folder path
     project_folder_path = (
-        "data/"
+        data_root
+        + "/"
         + configurations["path_configs"]["data_folder_name"]
         + "/"
         + configurations["path_configs"]["project_name"]
