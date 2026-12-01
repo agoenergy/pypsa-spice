@@ -8,6 +8,7 @@ import type {
   CreatedScenario,
   CreateScenarioRequest,
   InputCatalog,
+  InputCheckResult,
   InputCell,
   InputSelection,
   InputTableDefinition,
@@ -210,6 +211,10 @@ export async function getScenarioConfig(
     await fetch(`/api/input/scenario-config?${configParams(selection)}`, { signal }),
     "Could not read the scenario configuration.",
   );
+}
+
+export async function checkScenarioInputs(selection: InputSelection): Promise<InputCheckResult> {
+  return apiJson(await fetch(`/api/input/check?${configParams(selection)}`), "Could not check the scenario inputs.");
 }
 
 export async function getScenarioComparison(
