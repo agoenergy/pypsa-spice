@@ -276,21 +276,23 @@ def thermal_must_run_constraint(
     n : pypsa.Network
         PyPSA network object to which the constraint will be applied.
     min_must_run_ratio : float
-        Share of thermal generation / total load per snapshot
+        Share of thermal generation / electricity load of the country per snapshot
     country : str
         Country for which the constraint is applied.
     """
     # RHS (Right Hand Side):
-    # min_must_run_ratio * total load per snapshot
-    rhs = (
-        min_must_run_ratio
-        * n.loads_t.p_set.T.groupby(n.loads.carrier).sum().T["Electricity"]
-    )
+    # min_must_run_ratio * electricity load of the country per snapshot
+    load_id = n.loads[
+        (n.loads.carrier == "Electricity") & (n.loads.country == country)
+    ].index
+    rhs = min_must_run_ratio * get_as_dense(n, "Load", "p_set")[load_id].sum(axis=1)
     # LHS (Left Hand Side):
     # sum of all thermal generation dispatch variables per snapshot
     lhs = 0
     for c in ["Generator", "StorageUnit", "Link"]:
         df = n.df(c)
+        if df.empty:
+            continue
         p_gen = "p" if c != "StorageUnit" else "p_dispatch"
         # thermal assets index --------------------------------------------------------
         thermal_asset_index = df[
