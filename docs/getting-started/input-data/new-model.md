@@ -170,6 +170,8 @@ A new skeleton has no errors, but all its files are on the "not filled yet" list
 
 The problems are shown in the terminal and saved to `logs/input_consistency_check.log`. The check only reports them; it doesn't change your files or stop the workflow.
 
+You can also run the check for any project and scenario from the apps, which list the problems file by file: on the **Check inputs** page of [PyPSA-SPICE-Vis](../../visualisation-tool/pypsa-spice-vis.md#check-your-input-data), or in the **Input check** panel on the **Review & run** page of the [web workspace](../../visualisation-tool/web-workspace.md#check-the-inputs-of-a-scenario-beta). Both use the years, currency and regions in `base_config.yaml`.
+
 !!! Tip
     By default, the input structure considers large number of technologies represented in the model. If the particular technologies are not needed in your model, it is good practice to remove the input data for these technologies. You can also define your own technologies and customise the model accordingly.  
 
