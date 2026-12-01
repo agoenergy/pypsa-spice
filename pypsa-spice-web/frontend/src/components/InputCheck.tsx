@@ -49,6 +49,8 @@ export default function InputCheck({ selection }: { selection: InputSelection })
   const errorGroups = groupByFile(result?.errors || []);
   const unfilledGroups = groupByFile(result?.unfilled || []);
   const passed = result && !errorGroups.length && !unfilledGroups.length;
+  // Messages about several files aren't counted as a file
+  const errorFileCount = errorGroups.filter(([file]) => file !== SEVERAL_FILES).length;
 
   return (
     <section className={[styles["input-check"], editorPanelStyles["editor-panel"]].join(" ")} aria-live="polite">
@@ -84,7 +86,7 @@ export default function InputCheck({ selection }: { selection: InputSelection })
         ) : result ? (
           <>
             <p className={styles["input-check-summary"]}>
-              {plural(result.errors.length, "error")} in {plural(errorGroups.length, "file")} ·{" "}
+              {plural(result.errors.length, "error")} in {plural(errorFileCount, "file")} ·{" "}
               {plural(unfilledGroups.length, "file")} not filled yet
             </p>
             <CheckList checks={result.checks} />

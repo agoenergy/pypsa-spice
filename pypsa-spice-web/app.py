@@ -681,9 +681,11 @@ def compare_scenario_inputs(
 def check_scenario_inputs(dataset: str, project: str, scenario: str) -> JSONResponse:
     """Run the input consistency check on a scenario against base_config.yaml.
 
-    A plain ``def`` so FastAPI runs the check, which takes several seconds, in its
-    thread pool. Returns ``{"errors": [...], "unfilled": [...]}``, each a list of
-    ``{"file": ..., "message": ...}`` with paths relative to the project's input folder.
+    A plain ``def`` so FastAPI runs the check, which can take several seconds, in its
+    thread pool. Returns ``check_scenario``'s result: ``files_checked``, ``checks``
+    (what each check covered and its problem count), and ``errors`` and ``unfilled``,
+    each a list of ``{"file": ..., "message": ...}`` with paths relative to the
+    project's input folder.
     """
     try:
         dataset = safe_segment(dataset, "data folder")

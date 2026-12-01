@@ -74,6 +74,9 @@ def render_checks(checks: list[dict]) -> None:
 def main() -> None:
     """Render the input check page for the scenario selected in the sidebar."""
     st.title(":material/fact_check: Check inputs")
+    if not st.session_state.input_sce1:
+        st.info("The selected project has no input scenario to check.")
+        return
 
     selection = (
         st.session_state.data_folder_name,
