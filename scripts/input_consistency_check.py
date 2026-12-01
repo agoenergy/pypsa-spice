@@ -27,10 +27,14 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import yaml
 from _helpers import configure_logging, mock_snakemake
 from build_skeleton import build_skeleton
 
 logger = logging.getLogger(__name__)
+
+# Repository root, which contains base_config.yaml and the data folder
+ROOT = Path(__file__).resolve().parents[1]
 
 # Text that build_skeleton writes into cells the user still has to fill in
 PLACEHOLDER = "Please fill here"
@@ -399,7 +403,10 @@ def find_problems(
 def check_inputs(
     configurations: dict, data_root: str = "data"
 ) -> tuple[list[str], list[str]]:
-    """Run all checks on the scenario set in configurations and log the problems.
+    """Run all checks on the scenario set in configurations.
+
+    It doesn't log the problems; main() does that for the Snakemake rule, and the apps
+    show them in their own interface.
 
     Parameters
     ----------
@@ -420,20 +427,71 @@ def check_inputs(
     ...     logger.info("Inputs are ready")
     """
     tables = read_input_tables(configurations, data_root)
-    errors, unfilled = find_problems(
+    return find_problems(
         tables, find_fill_columns(configurations), configurations["base_configs"]
     )
 
-    for message in errors:
-        logger.error(message)
-    for message in unfilled:
-        logger.warning(message)
-    summary = (
-        f"Checked {len(tables)} files in {input_folder(configurations, data_root)}: "
-        f"{len(errors)} errors, {len(unfilled)} files not filled in completely."
+
+def split_file(message: str) -> dict[str, str]:
+    """Split a message into the file it is about and the problem.
+
+    Example: "scenario_01/power/buses.csv: no buses for nodes ['XY_SO']" gives
+    {"file": "scenario_01/power/buses.csv", "message": "no buses for nodes ['XY_SO']"}.
+    Messages about several files have an empty "file".
+    """
+    file, separator, problem = message.partition(": ")
+    if separator and file.endswith(".csv"):
+        return {"file": file, "message": problem}
+    return {"file": "", "message": message}
+
+
+def check_scenario(
+    data_folder_name: str,
+    project_name: str,
+    input_scenario_name: str,
+    base_config_path: Path = ROOT / "base_config.yaml",
+) -> dict[str, list[dict[str, str]]]:
+    """Check one scenario with the base_configs from base_config.yaml, for the apps.
+
+    The apps let users pick any project and scenario in the data folder; the years,
+    currency and regions come from base_config.yaml, as in a model run.
+
+    Parameters
+    ----------
+    data_folder_name : str
+        Folder in data/ that contains the project, e.g. "example".
+    project_name : str
+        Project folder, e.g. "project_01".
+    input_scenario_name : str
+        Scenario folder in the project's input folder, e.g. "scenario_01".
+    base_config_path : Path
+        base_config.yaml to take the base_configs from, by default the repository's.
+
+    Returns
+    -------
+    dict[str, list[dict[str, str]]]
+        "errors" and "unfilled" problems, each a list of {"file": ..., "message": ...}.
+
+    Examples
+    --------
+    >>> result = check_scenario("example", "project_01", "scenario_01")
+    >>> result["errors"]
+    []
+    """
+    with open(base_config_path, encoding="utf-8") as file:
+        configurations = yaml.safe_load(file)
+    configurations["path_configs"].update(
+        {
+            "data_folder_name": data_folder_name,
+            "project_name": project_name,
+            "input_scenario_name": input_scenario_name,
+        }
     )
-    logger.info(summary)
-    return errors, unfilled
+    errors, unfilled = check_inputs(configurations, data_root=str(ROOT / "data"))
+    return {
+        "errors": [split_file(message) for message in errors],
+        "unfilled": [split_file(message) for message in unfilled],
+    }
 
 
 def main():
@@ -442,7 +500,19 @@ def main():
     if snakemake is None:
         snakemake = mock_snakemake("input_consistency_check")
     configure_logging(snakemake)
-    check_inputs(snakemake.params.config)
+    configurations = snakemake.params.config
+    errors, unfilled = check_inputs(configurations)
+
+    # Log every problem, as the log is the only output of the rule
+    for message in errors:
+        logger.error(message)
+    for message in unfilled:
+        logger.warning(message)
+    summary = (
+        f"Checked {input_folder(configurations, 'data')}: {len(errors)} errors, "
+        f"{len(unfilled)} files not filled in completely."
+    )
+    logger.info(summary)
 
 
 if __name__ == "__main__":

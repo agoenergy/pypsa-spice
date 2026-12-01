@@ -1721,7 +1721,10 @@ def build_skeleton(configurations: dict, data_root: str = "data"):
         cfg_nodes += cfg_country_node_list
     # List of years
     cfg_years = configurations["base_configs"]["years"]
-    global_csv_skeletons_path = "data/global_input_template"
+    # Relative to the repository, so it works from any working directory
+    global_csv_skeletons_path = os.path.join(
+        os.path.dirname(__file__), "..", "data", "global_input_template"
+    )
 
     # Skeleton porject folder path
     project_folder_path = (
