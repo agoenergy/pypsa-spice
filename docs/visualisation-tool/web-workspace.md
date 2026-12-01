@@ -58,7 +58,7 @@ workspace bar and the global inputs, using the years, currency, and regions from
 It takes a few seconds.
 
 The panel lists all checks with what each one covers, using the values from `base_config.yaml`, and marks each as
-passed or with the number of problems it found: files, years, currency, regions, buses, unique names, values, and
+passed or with the number of problems it found: files, columns, years, currency, regions, buses, unique names, values, and
 filled-in cells.
 
 - If everything is fine, a green message says how many checks passed on how many files.
