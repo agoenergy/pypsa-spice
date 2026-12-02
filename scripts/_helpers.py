@@ -33,6 +33,28 @@ from snakemake.settings.types import (
 
 FilePath = Union[str, PathLike[str]]
 
+# Share of the electricity generation of each technology type that counts as
+# renewable, e.g. in the `res_generation` constraint and in the renewable share of
+# the output tables. Types that are not listed count as not renewable (share 0).
+# Storage (e.g. BATS, HPHS) is not listed, because it only shifts electricity that was
+# already counted when generated.
+RENEWABLE_SHARES = {
+    "BIOT": 1.0,  # biomass power plant
+    "CHP": 1.0,  # biomass CHP plant
+    "CSP": 1.0,  # concentrated solar power
+    "FLOT": 1.0,  # floating solar PV
+    "GEOT": 1.0,  # geothermal
+    "GEOX": 1.0,  # geothermal (other)
+    "HDAM": 1.0,  # hydro dam
+    "HROR": 1.0,  # hydro run-of-river
+    "OCHT": 1.0,  # hydrogen turbine: fed by electrolysers
+    "PHOT": 1.0,  # solar PV
+    "RTPV": 1.0,  # rooftop PV
+    "WTON": 1.0,  # onshore wind
+    "WTOF": 1.0,  # offshore wind
+    "WSTT": 0.5,  # waste turbine: about half of municipal waste is biogenic
+}
+
 agora_style = {
     "line_width": 2,
     "line_style": "dash",
@@ -1592,6 +1614,10 @@ def type_to_bus_mapping(x: str) -> str:
 def generation_type_mapping(x: str) -> str:
     """Match pypsa type to either renewable or fossil category.
 
+    For partly renewable types like waste turbine (see `RENEWABLE_SHARES`), this is
+    the category of the part that is NOT renewable, because the renewable part is
+    already accounted for in the renewable category.
+
     Parameters
     ----------
     x : str
@@ -1602,21 +1628,7 @@ def generation_type_mapping(x: str) -> str:
     str
         "renewables"/"fossils"/"not defined"
     """
-    if x in [
-        "BIOT",
-        "GEOT",
-        "HROR",
-        "PHOT",
-        "CSP",
-        "RTPV",
-        "FLOT",
-        "WTON",
-        "WTOF",
-        "HDAM",
-        "WSTT",
-        "OCHT",
-        "HPHS",
-    ]:
+    if RENEWABLE_SHARES.get(x, 0) == 1:
         return "renewables"
     if x in [
         "CCGT",
@@ -1627,6 +1639,7 @@ def generation_type_mapping(x: str) -> str:
         "NUCL",
         "SupC_RETRO",
         "SubC_RETRO",
+        "WSTT",  # the part of waste that is not biogenic
     ]:
         return "fossils"
 

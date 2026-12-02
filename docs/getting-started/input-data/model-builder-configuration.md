@@ -219,7 +219,7 @@ custom_constraints:
 7. Contribution of Variable Renewable Energy (VRE) to the reserve.
 8. Extra contingency in MW. It is under `reserve_margin`. This is usually taken as a the size of largest individual power plants or defined by country specific regulations.
 9. Options: `static` (no VRE) or `dynamic` (includes VRE). See reserve margin definition below.
-10. The model adds a constraint on renewable generation as a fraction of total electricity demand. This constraint does not apply to the base year.
+10. The model adds a constraint on renewable generation as a fraction of total electricity demand. This constraint does not apply to the base year. Which technologies count as renewable, and which share of their generation counts (e.g. half for waste turbines), is defined in `RENEWABLE_SHARES` in `scripts/_helpers.py`.
 11. Defines the type of renewable constraint. Set to `>=` to make the values a **minimum** share of renewable generation in the total electricity demand, or to `<=` to make them a **maximum** share.
 12. Fraction of renewable generation to the total electricity demand for each year.
 13. The model forces combined thermal power plants to have minimum generation level as a fraction of load.
