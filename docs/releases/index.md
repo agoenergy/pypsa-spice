@@ -7,6 +7,7 @@
 - Support piecewise linear efficiency and rate curves for thermal power units.
 
 ### Fixed
+- Fix the `res_generation` constraint and the output tables using different lists of renewable technologies. Both now use `RENEWABLE_SHARES` in `scripts/_helpers.py`: rooftop PV and biomass CHP now count, waste counts 50%, and storage and hydrogen turbines no longer count. ([:material-source-pull:156](https://github.com/agoenergy/pypsa-spice/pull/156) by @sasa821)
 - Fix the `thermal_must_run` custom constraint using the electricity load of all countries instead of only the country it is set for, which forced too much thermal generation in models with more than one country. ([:material-source-pull:153](https://github.com/agoenergy/pypsa-spice/pull/153) by @sasa821)
 - Fix the `capacity_factor_constraint` custom constraint being too loose when a country has more than one extendable plant of the same type. ([:material-source-pull:151](https://github.com/agoenergy/pypsa-spice/pull/151) by @sasa821)
 - Fix the `energy_independence` custom constraint having no effect in the optimization. ([:material-source-pull:148](https://github.com/agoenergy/pypsa-spice/pull/148) by @sasa821)
