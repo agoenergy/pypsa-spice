@@ -36,8 +36,8 @@ FilePath = Union[str, PathLike[str]]
 # Share of the electricity generation of each technology type that counts as
 # renewable, e.g. in the `res_generation` constraint and in the renewable share of
 # the output tables. Types that are not listed count as not renewable (share 0).
-# Storage (e.g. BATS, HPHS) is not listed, because it only shifts electricity that was
-# already counted when generated.
+# Storage (e.g. BATS, HPHS) and hydrogen turbines (OCHT, fed by electrolysers) are not
+# listed, because they only shift electricity that was already counted when generated.
 RENEWABLE_SHARES = {
     "BIOT": 1.0,  # biomass power plant
     "CHP": 1.0,  # biomass CHP plant
@@ -47,7 +47,6 @@ RENEWABLE_SHARES = {
     "GEOX": 1.0,  # geothermal (other)
     "HDAM": 1.0,  # hydro dam
     "HROR": 1.0,  # hydro run-of-river
-    "OCHT": 1.0,  # hydrogen turbine: fed by electrolysers
     "PHOT": 1.0,  # solar PV
     "RTPV": 1.0,  # rooftop PV
     "WTON": 1.0,  # onshore wind
