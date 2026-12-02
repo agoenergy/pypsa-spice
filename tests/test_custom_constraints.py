@@ -106,6 +106,81 @@ def test_renewable_share_with_differing_snapshot_weightings():
     assert n.generators.p_nom_opt["solar"] == pytest.approx(4)
 
 
+def test_renewable_share_counts_rooftop_pv():
+    """Rooftop PV on the low-voltage bus should count as renewable generation.
+
+    - HV bus: 10 MW load, coal, and expensive large-scale solar.
+    - LV bus: 10 MW load, supplied from the HV bus, and cheaper rooftop PV.
+    - Renewables must cover 30% of the total load: 0.3 * 20 MW * 4 snapshots = 24 MWh.
+
+    Rooftop PV is cheaper, so it should produce all 24 MWh, and solar nothing.
+    """
+    n = base_network()
+    add_solar(n, capital_cost=1000, p_max_pu=0.5)
+    n.add("Bus", "XY_LVELEC")
+    n.add(
+        "Load",
+        "load_LV",
+        bus="XY_LVELEC",
+        p_set=pd.Series(10.0, n.snapshots),
+        carrier="Electricity",
+        country="XY",
+    )
+    n.add(
+        "Link", "HV_to_LV", bus0="XY_HVELEC", bus1="XY_LVELEC", p_nom=100, country="XY"
+    )
+    n.add(
+        "Generator",
+        "rooftop_pv",
+        bus="XY_LVELEC",
+        p_nom_extendable=True,
+        capital_cost=500,
+        p_max_pu=0.5,
+        type="RTPV",
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    re_pow_generation_constraint(n, 0.3, "XY", math_symbol=">=")
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators_t.p["rooftop_pv"].sum() == pytest.approx(0.3 * 20 * 4)
+
+
+@pytest.mark.parametrize(
+    ("technology", "renewable_share"),
+    [
+        ("BIOT", 1.0),  # biomass: all of its generation is renewable
+        ("WSTT", 0.5),  # waste: half of its generation is renewable
+    ],
+)
+def test_renewable_share_counts_only_renewable_part_of_generation(
+    technology, renewable_share
+):
+    """Only the renewable part of a plant's generation counts toward the share.
+
+    - Renewables must cover 30% of the load: 0.3 * 10 MW * 4 snapshots = 12 MWh.
+    - Biomass counts fully, so it produces 12 MWh.
+    - Only half of waste counts, so it produces 12 / 0.5 = 24 MWh.
+    """
+    n = base_network()
+    n.add(
+        "Generator",
+        "plant",
+        bus="XY_HVELEC",
+        p_nom=100,
+        marginal_cost=20,  # more expensive than coal, so it only runs if forced
+        type=technology,
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    re_pow_generation_constraint(n, 0.3, "XY", math_symbol=">=")
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators_t.p["plant"].sum() == pytest.approx(12 / renewable_share)
+
+
 # -------------------------------- ENERGY INDEPENDENCE ---------------------------------
 def add_imported_gas(n):
     """Add cheap imported gas to the network (cheaper than local coal and gas)."""
