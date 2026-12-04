@@ -12,7 +12,6 @@ import urllib
 from itertools import cycle
 from os import PathLike
 from pathlib import Path
-from typing import Union
 
 import numpy as np
 import pandas as pd
@@ -31,7 +30,7 @@ from snakemake.settings.types import (
     WorkflowSettings,
 )
 
-FilePath = Union[str, PathLike[str]]
+FilePath = str | PathLike[str]
 
 # Share of the electricity generation of each technology type that counts as
 # renewable, e.g. in the `res_generation` constraint and in the renewable share of
@@ -558,7 +557,7 @@ def get_time_series_demands(
             ]
         result = result.iloc[:, 2:].astype(float) * float(row["total_load__mwh"])
         if result.empty:
-            print(f'{row["profile_type"]} is not in profile database')
+            print(f"{row['profile_type']} is not in profile database")
         result["bus"] = row["bus"]
         result["node"] = row["node"]
         result["carrier"] = row["carrier"]
@@ -989,7 +988,7 @@ def update_tech_fact_table(
             & (technology_df["country"].isin([row["country"]]))
         ].loc[:, "class":]
         if result.empty:
-            print(f'{row["type"]} is not in technology database')
+            print(f"{row['type']} is not in technology database")
         for column in row.keys():
             result[column] = row[column]
 
@@ -1008,7 +1007,7 @@ def update_tech_fact_table(
         try:
             interest = interest_dict[row["country"]]
         except KeyError:
-            raise KeyError(f'No specific interest rate for {row["country"]} in config.')
+            raise KeyError(f"No specific interest rate for {row['country']} in config.")
         # Processing cost fact columns
         result["capital_cost"] = get_capital_cost(
             plant_type=(row["type"], row["country"]),
@@ -1113,7 +1112,7 @@ def update_storage_costs(
         try:
             interest = interest_dict[row["country"]]
         except KeyError:
-            raise KeyError(f'No specific interest rate for {row["country"]} in config.')
+            raise KeyError(f"No specific interest rate for {row['country']} in config.")
         # Processing cost fact columns
         result["capital_cost"] = get_capital_cost(
             plant_type=(row["type"], row["country"]),
@@ -1193,14 +1192,14 @@ def update_ev_char_parameters(
             & (ev_param_df["country"].isin([row["country"]]))
         ].loc[:, "class":]
         if result.empty:
-            print(f'{row["type"]} is not in technology database')
+            print(f"{row['type']} is not in technology database")
         for column in row.keys():
             result[column] = row[column]
         # Retrieve interest rate for given country
         try:
             interest = interest_dict[row["country"]]
         except KeyError:
-            raise KeyError(f'No specific interest rate for {row["country"]} in config.')
+            raise KeyError(f"No specific interest rate for {row['country']} in config.")
         # processing costs for chargers
         result["capital_cost"] = get_capital_cost(
             plant_type=(row["type"], row["country"]),
@@ -1289,7 +1288,7 @@ def update_ev_store_parameters(
             )
         ].loc[:, "class":]
         if result.empty:
-            print(f'{row["type"]} is not in ev parameter database')
+            print(f"{row['type']} is not in ev parameter database")
         for column in row.keys():
             result[column] = row[column]
         result = result.dropna(axis=1)

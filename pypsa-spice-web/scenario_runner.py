@@ -17,7 +17,7 @@ import subprocess
 import sys
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +64,7 @@ class ScenarioRunManager:
     @staticmethod
     def _now() -> str:
         """Return the current UTC time in ISO format."""
-        return datetime.now(timezone.utc).isoformat()
+        return datetime.now(UTC).isoformat()
 
     def _load_base_config(self) -> dict[str, Any]:
         """Load and validate the repository base_config.yaml."""
@@ -339,10 +339,7 @@ class ScenarioRunManager:
                 raise RunConflictError(
                     f"Run {active['id']} is already {active['status']}"
                 )
-            run_id = (
-                datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-")
-                + uuid.uuid4().hex[:8]
-            )
+            run_id = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
             run_dir = self.runs_root / run_id
             run_dir.mkdir(parents=True, exist_ok=False)
             try:
@@ -472,7 +469,9 @@ class ScenarioRunManager:
                         "status": (
                             "canceled"
                             if canceled
-                            else "succeeded" if exit_code == 0 else "failed"
+                            else "succeeded"
+                            if exit_code == 0
+                            else "failed"
                         ),
                         "progress": (
                             100
