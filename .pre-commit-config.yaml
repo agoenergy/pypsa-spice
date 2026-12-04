@@ -29,6 +29,6 @@ repos:
 
   # ====================================== PYLINT ======================================
   - repo: https://github.com/pycqa/pylint
-    rev: v3.3.8
+    rev: v4.1.5
     hooks:
       - id: pylint
