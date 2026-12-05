@@ -19,6 +19,8 @@ These constraints include:
 - etc.
 """
 
+import logging
+
 import colorama
 import numpy as np
 import pandas as pd
@@ -28,6 +30,8 @@ from _helpers import FilePath
 from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 RAMP_COST_COLUMNS = ["ramp_up_cost", "ramp_down_cost"]
+
+logger = logging.getLogger(__name__)
 
 
 def renewable_potential_constraint(
@@ -326,6 +330,13 @@ def thermal_must_run_constraint(
                 gen_var = gen_var.mul(eff)
             # get dispatch variable sum
             lhs += gen_var.sum("name")
+    # skip the constraint if the country has no thermal plants (e.g. all phased
+    # out), as it cannot be met and linopy cannot build a constraint without variables
+    if isinstance(lhs, int):
+        logger.warning(
+            f"Skipping thermal must run for {country}: no thermal plants found."
+        )
+        return
     # define constraint ------------------------------------------------------
     print(
         f"....add minimum thermal must run as {round(min_must_run_ratio*100)}% "
