@@ -18,6 +18,7 @@ These constraints include:
 - ramp costs,
 - etc.
 """
+
 import colorama
 import numpy as np
 import pandas as pd
@@ -200,11 +201,15 @@ def capacity_factor_constraint(n: pypsa.Network, country: str, cf_dict: dict):
                     ext_i, fix_i = __get_asset_indices(df=df.loc[gen])
                     # Get var and cf
                     cf = cf_dict.get(gen_type)
-                    dispatch = n.model[f"{c}-{p_gen}"]
+                    # Weight each snapshot by the hours it represents, so the
+                    # constraint limits the annual capacity factor (matters when
+                    # snapshots have different weights, e.g. clustered days)
+                    weights = n.snapshot_weightings["objective"]
+                    dispatch = weights * n.model[f"{c}-{p_gen}"]
+                    p_max_pu = p_max_pu.mul(weights, axis=0)
                     if not ext_i.empty:
-                        capacity_variable = (
-                            n.model[f"{c}-p_nom"].sel(name=ext_i).rename({"name": c})
-                        )
+                        # keep the "name" dimension so it aligns with p_max_pu
+                        capacity_variable = n.model[f"{c}-p_nom"].sel(name=ext_i)
                         # LHS
                         if c == "Link":
                             eff = xr.DataArray(df.loc[gen, "efficiency"])
