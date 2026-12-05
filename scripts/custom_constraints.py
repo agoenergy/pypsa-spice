@@ -386,11 +386,14 @@ def re_pow_generation_constraint(
                 else:
                     lhs += (weight_gen * gen_var.mul(share)).sum().sum()
     # RHS (Right Hand Side): targeted renewable generation share
+    # (get_as_dense also includes loads with a static p_set)
+    load_id = n.loads[
+        (n.loads.carrier == "Electricity") & (n.loads.country == country)
+    ].index
     rhs = res_generation_share * (
-        n.loads_t.p_set.multiply(n.snapshot_weightings.objective, axis=0)
-        .T.groupby([n.loads.carrier, n.loads.country])
+        get_as_dense(n, "Load", "p_set")[load_id]
+        .multiply(n.snapshot_weightings.objective, axis=0)
         .sum()
-        .loc["Electricity", country]
         .sum()
     )
     print(
