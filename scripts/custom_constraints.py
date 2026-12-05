@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 import pypsa
 import xarray as xr
-from _helpers import FilePath
+from _helpers import RENEWABLE_SHARES, FilePath
 from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 RAMP_COST_COLUMNS = ["ramp_up_cost", "ramp_down_cost"]
@@ -370,43 +370,30 @@ def re_pow_generation_constraint(
             bus_name = "bus1" if c == "Link" else "bus"
             res_gen = df[
                 (df.country == country)
-                & (
-                    df.type.isin(
-                        [
-                            "PHOT",
-                            "FLOT",
-                            "CSP",
-                            "RTPV",
-                            "GEOT",
-                            "GEOX",
-                            "WTON",
-                            "WTOF",
-                            "HDAM",
-                            "HROR",
-                            "HPHS",
-                            "BATS",
-                            "BIOT",
-                            "WSTT",
-                        ]
-                    )
-                )
-                & (df[bus_name].str.contains("HVELEC"))
+                & (df.type.isin(RENEWABLE_SHARES))
+                # high and low voltage, so that rooftop PV on LVELEC bus counts
+                & (df[bus_name].str.contains("HVELEC|LVELEC"))
             ].index
             if not res_gen.empty:
                 # Get var and weights (weights are per snapshot, not per asset)
                 gen_var = n.model[f"{c}-{p_gen}"].loc[:, res_gen]
                 weight_gen = n.snapshot_weightings["objective"]
+                # renewable part of each asset's generation (e.g. 0.5 for waste)
+                share = df.loc[res_gen, "type"].map(RENEWABLE_SHARES)
                 if c == "Link":
                     eff = xr.DataArray(df.loc[res_gen, "efficiency"])
-                    lhs += (weight_gen * gen_var.mul(eff)).sum().sum()
+                    lhs += (weight_gen * gen_var.mul(eff).mul(share)).sum().sum()
                 else:
-                    lhs += (weight_gen * gen_var).sum().sum()
+                    lhs += (weight_gen * gen_var.mul(share)).sum().sum()
     # RHS (Right Hand Side): targeted renewable generation share
+    # (get_as_dense also includes loads with a static p_set)
+    load_id = n.loads[
+        (n.loads.carrier == "Electricity") & (n.loads.country == country)
+    ].index
     rhs = res_generation_share * (
-        n.loads_t.p_set.multiply(n.snapshot_weightings.objective, axis=0)
-        .T.groupby([n.loads.carrier, n.loads.country])
+        get_as_dense(n, "Load", "p_set")[load_id]
+        .multiply(n.snapshot_weightings.objective, axis=0)
         .sum()
-        .loc["Electricity", country]
         .sum()
     )
     print(

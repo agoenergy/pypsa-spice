@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import pypsa
 from _helpers import (
+    RENEWABLE_SHARES,
     generation_type_mapping,
     plot_table,
     scaling_conversion,
@@ -1129,9 +1130,16 @@ class OutputTables(Plots):
             A DataFrame with multi-index (country, technology, year) and column (value)
         """
         final_df = self.pow_gen_by_type_yearly().reset_index()
-        # import and use functions from _helpers.py
-        # for easier adjustment in the long run
-        final_df["carrier"] = final_df["technology"].map(generation_type_mapping)
+        # split the generation of each type into its renewable part and the rest,
+        # e.g. half of the waste turbine (WSTT) generation is renewable
+        share = final_df["technology"].map(RENEWABLE_SHARES).fillna(0)
+        renewable = final_df.assign(carrier="renewables", value=final_df.value * share)
+        other = final_df.assign(
+            carrier=final_df["technology"].map(generation_type_mapping),
+            value=final_df.value * (1 - share),
+        )
+        final_df = pd.concat([renewable, other])
+        final_df = final_df[final_df.value != 0]
         final_df = (
             final_df.drop("technology", axis=1)
             .groupby(["country", "year", "carrier"])
