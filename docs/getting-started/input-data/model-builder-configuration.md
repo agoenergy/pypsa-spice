@@ -156,7 +156,7 @@ custom_constraints:
       method: static # (9)!
     res_generation: # (10)!
       activate: true
-      math_symbol: "<=" # (11)!
+      math_symbol: ">=" # (11)!
       res_generation_share: # (12)!
         2030: 0.25
         2035: 0.35
@@ -189,7 +189,7 @@ custom_constraints:
       activate: false
     res_generation: 
       activate: true
-      math_symbol: "<="
+      math_symbol: ">="
       res_generation_share:
         2030: 0.1
         2035: 0.2
@@ -220,7 +220,7 @@ custom_constraints:
 8. Extra contingency in MW. It is under `reserve_margin`. This is usually taken as a the size of largest individual power plants or defined by country specific regulations.
 9. Options: `static` (no VRE) or `dynamic` (includes VRE). See reserve margin definition below.
 10. The model adds a constraint on renewable generation as a fraction of total electricity demand. This constraint does not apply to the base year.
-11. Defines the type of renewable constraint. If set to `<=` it means the fraction of renewable generation from the total electricity demand should be **less than or equal to** the given values or **greater than or equal to** if value set to `=>`
+11. Defines the type of renewable constraint. Set to `>=` to make the values a **minimum** share of renewable generation in the total electricity demand, or to `<=` to make them a **maximum** share.
 12. Fraction of renewable generation to the total electricity demand for each year.
 13. The model forces combined thermal power plants to have minimum generation level as a fraction of load.
 14. Fraction of thermal generation to the total electricity demand per snapshot providing the baseload.

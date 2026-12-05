@@ -82,7 +82,7 @@ custom_constraints:
       method: static # static or dynamic. If static, ignore epsilon_vre
     res_generation:
       activate: true
-      math_symbol: "<=" # Left hand side of the formula is the objective
+      math_symbol: ">=" # Left hand side of the formula is the objective
       res_generation_share: # Share of res generation as the Right hand side of the formula
         2030: 0.25
         2035: 0.35
@@ -115,7 +115,7 @@ custom_constraints:
       activate: false
     res_generation:
       activate: true
-      math_symbol: "<="
+      math_symbol: ">="
       res_generation_share:
         2030: 0.1
         2035: 0.2
