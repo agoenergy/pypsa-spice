@@ -19,6 +19,8 @@ The script is designed to be run as part of a Snakemake workflow and supports
 sector-specific asset addition for power, industry, and transport sectors.
 """
 
+# pylint: disable=possibly-used-before-assignment  # `snakemake` is set by Snakemake
+
 import logging
 from typing import Any
 
@@ -109,9 +111,9 @@ def add_brownfield(
                     emit_links, "marginal_cost"
                 ] - c.static.loc[emit_links, "efficiency2"].mul(co2_price_previous)
 
-        # remove assets whose build_year + lifetime < year
+        # remove assets whose build_year + lifetime <= year
         assets_phased_out = c.static.index[
-            c.static.build_year + c.static.lifetime < year
+            c.static.build_year + c.static.lifetime <= year
         ]
 
         n.remove(c.name, assets_phased_out)

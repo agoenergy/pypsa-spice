@@ -19,6 +19,8 @@ These constraints include:
 - etc.
 """
 
+import logging
+
 import colorama
 import numpy as np
 import pandas as pd
@@ -28,6 +30,8 @@ from _helpers import RENEWABLE_SHARES, FilePath
 from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 RAMP_COST_COLUMNS = ["ramp_up_cost", "ramp_down_cost"]
+
+logger = logging.getLogger(__name__)
 
 
 def renewable_potential_constraint(
@@ -202,7 +206,12 @@ def capacity_factor_constraint(n: pypsa.Network, country: str, cf_dict: dict):
                     ext_i, fix_i = __get_asset_indices(df=df.loc[gen])
                     # Get var and cf
                     cf = cf_dict.get(gen_type)
-                    dispatch = n.model[f"{c}-{p_gen}"]
+                    # Weight each snapshot by the hours it represents, so the
+                    # constraint limits the annual capacity factor (matters when
+                    # snapshots have different weights, e.g. clustered days)
+                    weights = n.snapshot_weightings["objective"]
+                    dispatch = weights * n.model[f"{c}-{p_gen}"]
+                    p_max_pu = p_max_pu.mul(weights, axis=0)
                     if not ext_i.empty:
                         # keep the "name" dimension so it aligns with p_max_pu
                         capacity_variable = n.model[f"{c}-p_nom"].sel(name=ext_i)
@@ -322,6 +331,13 @@ def thermal_must_run_constraint(
                 gen_var = gen_var.mul(eff)
             # get dispatch variable sum
             lhs += gen_var.sum("name")
+    # skip the constraint if the country has no thermal plants (e.g. all phased
+    # out), as it cannot be met and linopy cannot build a constraint without variables
+    if isinstance(lhs, int):
+        logger.warning(
+            f"Skipping thermal must run for {country}: no thermal plants found."
+        )
+        return
     # define constraint ------------------------------------------------------
     print(
         f"....add minimum thermal must run as {round(min_must_run_ratio * 100)}% "
@@ -371,11 +387,14 @@ def re_pow_generation_constraint(
                 else:
                     lhs += (weight_gen * gen_var.mul(share)).sum().sum()
     # RHS (Right Hand Side): targeted renewable generation share
+    # (get_as_dense also includes loads with a static p_set)
+    load_id = n.loads[
+        (n.loads.carrier == "Electricity") & (n.loads.country == country)
+    ].index
     rhs = res_generation_share * (
-        n.loads_t.p_set.multiply(n.snapshot_weightings.objective, axis=0)
-        .T.groupby([n.loads.carrier, n.loads.country])
+        get_as_dense(n, "Load", "p_set")[load_id]
+        .multiply(n.snapshot_weightings.objective, axis=0)
         .sum()
-        .loc["Electricity", country]
         .sum()
     )
     print(
