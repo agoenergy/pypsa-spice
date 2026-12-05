@@ -7,6 +7,7 @@
 - Support piecewise linear efficiency and rate curves for thermal power units.
 
 ### Fixed
+- Fix the `thermal_must_run` custom constraint using the load of all countries instead of its own, and skip it with a warning for a country without thermal plants instead of stopping the run. ([:material-source-pull:153](https://github.com/agoenergy/pypsa-spice/pull/153) by @sasa821 and @nhlong2701)
 - Fix the `capacity_factor_constraint` custom constraint being too loose when a country has more than one extendable plant of the same type, and make it weight each snapshot by the hours it represents, so the limit also holds with clustered days. ([:material-source-pull:151](https://github.com/agoenergy/pypsa-spice/pull/151) by @sasa821 and @nhlong2701)
 - Fix the `energy_independence` custom constraint having no effect in the optimization. ([:material-source-pull:148](https://github.com/agoenergy/pypsa-spice/pull/148) by @sasa821)
 - Fix the `res_generation` custom constraint having no effect in the optimization. ([:material-source-pull:146](https://github.com/agoenergy/pypsa-spice/pull/146) by @sasa821)

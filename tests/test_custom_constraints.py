@@ -11,6 +11,7 @@ from custom_constraints import (  # from scripts/
     add_energy_independence_constraint,
     capacity_factor_constraint,
     re_pow_generation_constraint,
+    thermal_must_run_constraint,
 )
 
 
@@ -238,3 +239,53 @@ def test_capacity_factor_with_clustered_days():
     generation = (n.links_t.p0.iloc[:, 0] * weights).sum()
     capacity = n.links.p_nom_opt.iloc[0] * weights.sum()
     assert generation / capacity == pytest.approx(0.5)
+
+
+# --------------------------------- THERMAL MUST RUN ----------------------------------
+def test_thermal_must_run_uses_load_and_plants_of_its_own_country():
+    """Coal in XY should cover 50% of the load in XY only (10 MW), so 5 MW.
+
+    - XY has a 10 MW load, and YZ has a 6 MW load. They are not connected.
+    - Both have free hydro (HDAM), so without the constraint coal would not run.
+    - The load in YZ should not count. If it did, coal in XY would run at
+    50% of (10 + 6) = 8 MW, which is not correct. It should run at 50% of 10 MW = 5 MW.
+    - YZ has cheaper coal, which should not count for XY. If it did, the model would
+    run coal in YZ instead of XY.
+    """
+    # The load in XY and coal in XY are defined in base_network(), so we only need to
+    # add YZ with its load and coal.
+    n = base_network()
+    n.add("Bus", "YZ_HVELEC")
+    n.add(
+        "Load",
+        "load_YZ",
+        bus="YZ_HVELEC",
+        p_set=pd.Series(6.0, n.snapshots),
+        carrier="Electricity",
+        country="YZ",
+    )
+    n.add(
+        "Generator",
+        "coal_YZ",
+        bus="YZ_HVELEC",
+        p_nom=100,
+        marginal_cost=5,  # cheaper than coal in XY (10)
+        type="SubC",
+        country="YZ",
+    )
+    for country in ["XY", "YZ"]:
+        n.add(
+            "Generator",
+            f"hydro_{country}",
+            bus=f"{country}_HVELEC",
+            p_nom=100,
+            type="HDAM",
+            country=country,
+        )
+
+    n.optimize.create_model()
+    thermal_must_run_constraint(n, min_must_run_ratio=0.5, country="XY")
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators_t.p["coal"].to_numpy() == pytest.approx(5)  # every snapshot
+    assert n.generators_t.p["coal_YZ"].to_numpy() == pytest.approx(0)
