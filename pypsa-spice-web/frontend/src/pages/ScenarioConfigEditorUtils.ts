@@ -38,7 +38,7 @@ export const CONSTRAINT_DEFAULTS: Record<string, Record<string, unknown>> = {
   },
   production_constraint_fuels: { activate: false, fuels: [] },
   reserve_margin: { activate: false, epsilon_load: null, epsilon_vre: null, contingency: null, method: "static" },
-  res_generation: { activate: false, math_symbol: "<=", res_generation_share: {} },
+  res_generation: { activate: false, math_symbol: ">=", res_generation_share: {} },
   thermal_must_run: { activate: false, min_must_run_ratio: null },
   capacity_factor_constraint: { activate: false, value: {} },
   maximum_power_generation_constraint: { activate: false, value: {} },

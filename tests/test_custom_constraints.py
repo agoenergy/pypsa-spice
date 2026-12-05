@@ -1,0 +1,291 @@
+# SPDX-FileCopyrightText: PyPSA-SPICE Developers
+
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Tests for the custom constraints in scripts/custom_constraints.py."""
+
+import pandas as pd
+import pypsa
+import pytest
+from custom_constraints import (  # from scripts/
+    add_energy_independence_constraint,
+    capacity_factor_constraint,
+    re_pow_generation_constraint,
+    thermal_must_run_constraint,
+)
+
+
+def base_network(snapshots=4):
+    """Return a network in country XY with a 10 MW load and 100 MW of fixed coal."""
+    n = pypsa.Network(snapshots=range(snapshots))
+    n.add("Bus", "XY_HVELEC")
+    n.add(
+        "Load",
+        "load",
+        bus="XY_HVELEC",
+        p_set=pd.Series(10.0, n.snapshots),
+        carrier="Electricity",
+        country="XY",
+    )
+    n.add(
+        "Generator",
+        "coal",
+        bus="XY_HVELEC",
+        p_nom=100,
+        marginal_cost=10,
+        type="SubC",
+        country="XY",
+    )
+    return n
+
+
+# ---------------------------------- RENEWABLE SHARE ----------------------------------
+def add_solar(n, capital_cost, p_max_pu):
+    """Add extendable solar to the network."""
+    n.add(
+        "Generator",
+        "solar",
+        bus="XY_HVELEC",
+        p_nom_extendable=True,
+        capital_cost=capital_cost,
+        p_max_pu=p_max_pu,
+        type="PHOT",
+        country="XY",
+    )
+
+
+@pytest.mark.parametrize(
+    ("math_symbol", "solar_capital_cost"),
+    [
+        (">=", 1000),  # expensive solar, so the model wants less than 30%
+        ("<=", 0),  # free solar, so the model wants more than 30%
+    ],
+)
+def test_renewable_share_with_equal_snapshot_weightings(
+    math_symbol, solar_capital_cost
+):
+    """Solar, representing renewables, should be 30% of the load in following cases.
+
+    1. Expensive solar: The model does not want to build any solar, but because of the
+    constraint, it will be forced to build enough to meet 30% of the load.
+
+    2. Free solar: The model wants to build as much solar as possible, because it is
+    free, but due to the constraint, it will be forced to build only enough to meet
+    30% of the load.
+    """
+    n = base_network()
+    add_solar(n, solar_capital_cost, p_max_pu=0.5)
+
+    n.optimize.create_model()
+    re_pow_generation_constraint(n, 0.3, "XY", math_symbol=math_symbol)
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators_t.p["solar"].sum() == pytest.approx(0.3 * 10 * 4)
+
+
+def test_renewable_share_with_differing_snapshot_weightings():
+    """Solar, representing renewables, should be 30% of the weighted load.
+
+    Snapshot 0: Sunny and represents 3 hours
+    snapshot 1: Dark and represents 1 hour
+
+    The weighted load is 3 * 10 + 1 * 10 = 40 MWh, so solar must produce 12 MWh. Solar
+    only produces in snapshot 0, so the model builds 12 / 3 = 4 MW of solar.
+
+    If no weightings were applied, the model would build 30% of the unweighted load,
+    which is 30% of 10 MW * 2 snapshots = 6 MW of solar.
+    """
+    n = base_network(snapshots=2)
+    n.snapshot_weightings["objective"] = [3, 1]
+    add_solar(n, capital_cost=1000, p_max_pu=pd.Series([1, 0], n.snapshots))
+
+    n.optimize.create_model()
+    re_pow_generation_constraint(n, 0.3, "XY", math_symbol=">=")
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators.p_nom_opt["solar"] == pytest.approx(4)
+
+
+# -------------------------------- ENERGY INDEPENDENCE ---------------------------------
+def add_imported_gas(n):
+    """Add cheap imported gas to the network (cheaper than local coal and gas)."""
+    n.add(
+        "Generator",
+        "XY_TGEN_GAS-IMP",
+        bus="XY_HVELEC",
+        p_nom=100,
+        marginal_cost=1,
+        type="GAS_SUPPLY",
+        carrier="Gas",
+        country="XY",
+    )
+
+
+def test_energy_independence_with_local_fuel():
+    """Local gas should be 60% of the gas supply.
+
+    Imported gas is cheaper, so without the constraint the model would only import.
+    """
+    n = base_network()
+    add_imported_gas(n)
+    n.add(
+        "Generator",
+        "XY_TGEN_GAS",
+        bus="XY_HVELEC",
+        p_nom=100,
+        marginal_cost=5,
+        type="GAS_SUPPLY",
+        carrier="Gas",
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    add_energy_independence_constraint(n, "XY", ei_frac=0.6, pe_con_frac={})
+    n.optimize.solve_model(solver_name="highs")
+
+    local = n.generators_t.p["XY_TGEN_GAS"].sum()
+    imported = n.generators_t.p["XY_TGEN_GAS-IMP"].sum()
+    assert local / (local + imported) == pytest.approx(0.6)
+
+
+def test_energy_independence_with_renewables():
+    """Solar counts as local energy, multiplied by its primary energy factor (1.5).
+
+    - The 10 MW load is covered by solar and imported gas: solar + gas = 10.
+    - Primary energy: local = 1.5 * solar, imported = gas.
+    - Local must be 60% of the total: 1.5 * solar = 0.6 * (1.5 * solar + gas).
+    - Together, this gives solar = gas = 5 MW.
+
+    Without the factor, solar would be 60% of the load, so 6 MW.
+    """
+    n = base_network()
+    add_imported_gas(n)
+    n.add(
+        "Generator",
+        "solar",
+        bus="XY_HVELEC",
+        p_nom_extendable=True,
+        capital_cost=20,  # more expensive than imported gas, cheaper than local coal
+        type="PHOT",
+        carrier="Solar",
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    add_energy_independence_constraint(n, "XY", ei_frac=0.6, pe_con_frac={"Solar": 1.5})
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators.p_nom_opt["solar"] == pytest.approx(5)
+
+
+# ---------------------------------- CAPACITY FACTOR ----------------------------------
+@pytest.mark.parametrize("number_of_plants", [1, 2])
+def test_capacity_factor_of_extendable_plants(number_of_plants):
+    """CCGT plants should run at 50% capacity factor, regardless of how many there are.
+
+    Gas is cheaper than coal, so without the constraint the model builds 10 MW of gas
+    and runs it all the time (100%). With the constraint, it builds 20 MW of gas and
+    runs it half of the time (50%).
+    """
+    n = base_network()
+    for i in range(number_of_plants):
+        n.add(
+            "Generator",
+            f"gas_{i}",
+            bus="XY_HVELEC",
+            p_nom_extendable=True,
+            capital_cost=1,
+            type="CCGT",
+            country="XY",
+        )
+
+    n.optimize.create_model()
+    capacity_factor_constraint(n, "XY", cf_dict={"CCGT": 0.5})
+    n.optimize.solve_model(solver_name="highs")
+
+    gas = n.generators.index.str.startswith("gas")
+    generation = n.generators_t.p.loc[:, gas].sum().sum()
+    capacity = n.generators.p_nom_opt[gas].sum()
+    assert generation / (capacity * len(n.snapshots)) == pytest.approx(0.5)
+
+
+def test_capacity_factor_with_clustered_days():
+    """CCGT should run at 50% over the year, weighting each hour by its days.
+
+    Winter (10 MW load) represents 300 days, summer (2 MW) 65 days.
+    """
+    n = base_network(snapshots=2)
+    n.snapshot_weightings.loc[:, :] = [[300] * 3, [65] * 3]
+    n.loads_t.p_set["load"] = [10.0, 2.0]
+    n.add("Bus", "XY_GASN")
+    n.add("Generator", "XY_TGEN_GAS", bus="XY_GASN", p_nom=100, type="GAS_SUPPLY")
+    n.add(
+        "Link",
+        "XY_GASN_to_XY_HVELEC_by_CCGT",
+        bus0="XY_GASN",
+        bus1="XY_HVELEC",
+        p_nom_extendable=True,
+        efficiency=0.5,
+        capital_cost=1,
+        type="CCGT",
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    capacity_factor_constraint(n, "XY", cf_dict={"CCGT": 0.5})
+    n.optimize.solve_model(solver_name="highs")
+
+    weights = n.snapshot_weightings.generators
+    generation = (n.links_t.p0.iloc[:, 0] * weights).sum()
+    capacity = n.links.p_nom_opt.iloc[0] * weights.sum()
+    assert generation / capacity == pytest.approx(0.5)
+
+
+# --------------------------------- THERMAL MUST RUN ----------------------------------
+def test_thermal_must_run_uses_load_and_plants_of_its_own_country():
+    """Coal in XY should cover 50% of the load in XY only (10 MW), so 5 MW.
+
+    - XY has a 10 MW load, and YZ has a 6 MW load. They are not connected.
+    - Both have free hydro (HDAM), so without the constraint coal would not run.
+    - The load in YZ should not count. If it did, coal in XY would run at
+    50% of (10 + 6) = 8 MW, which is not correct. It should run at 50% of 10 MW = 5 MW.
+    - YZ has cheaper coal, which should not count for XY. If it did, the model would
+    run coal in YZ instead of XY.
+    """
+    # The load in XY and coal in XY are defined in base_network(), so we only need to
+    # add YZ with its load and coal.
+    n = base_network()
+    n.add("Bus", "YZ_HVELEC")
+    n.add(
+        "Load",
+        "load_YZ",
+        bus="YZ_HVELEC",
+        p_set=pd.Series(6.0, n.snapshots),
+        carrier="Electricity",
+        country="YZ",
+    )
+    n.add(
+        "Generator",
+        "coal_YZ",
+        bus="YZ_HVELEC",
+        p_nom=100,
+        marginal_cost=5,  # cheaper than coal in XY (10)
+        type="SubC",
+        country="YZ",
+    )
+    for country in ["XY", "YZ"]:
+        n.add(
+            "Generator",
+            f"hydro_{country}",
+            bus=f"{country}_HVELEC",
+            p_nom=100,
+            type="HDAM",
+            country=country,
+        )
+
+    n.optimize.create_model()
+    thermal_must_run_constraint(n, min_must_run_ratio=0.5, country="XY")
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators_t.p["coal"].to_numpy() == pytest.approx(5)  # every snapshot
+    assert n.generators_t.p["coal_YZ"].to_numpy() == pytest.approx(0)

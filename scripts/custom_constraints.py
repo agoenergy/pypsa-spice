@@ -18,6 +18,9 @@ These constraints include:
 - ramp costs,
 - etc.
 """
+
+import logging
+
 import colorama
 import numpy as np
 import pandas as pd
@@ -27,6 +30,8 @@ from _helpers import FilePath
 from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 RAMP_COST_COLUMNS = ["ramp_up_cost", "ramp_down_cost"]
+
+logger = logging.getLogger(__name__)
 
 
 def renewable_potential_constraint(
@@ -200,11 +205,15 @@ def capacity_factor_constraint(n: pypsa.Network, country: str, cf_dict: dict):
                     ext_i, fix_i = __get_asset_indices(df=df.loc[gen])
                     # Get var and cf
                     cf = cf_dict.get(gen_type)
-                    dispatch = n.model[f"{c}-{p_gen}"]
+                    # Weight each snapshot by the hours it represents, so the
+                    # constraint limits the annual capacity factor (matters when
+                    # snapshots have different weights, e.g. clustered days)
+                    weights = n.snapshot_weightings["objective"]
+                    dispatch = weights * n.model[f"{c}-{p_gen}"]
+                    p_max_pu = p_max_pu.mul(weights, axis=0)
                     if not ext_i.empty:
-                        capacity_variable = (
-                            n.model[f"{c}-p_nom"].sel(name=ext_i).rename({"name": c})
-                        )
+                        # keep the "name" dimension so it aligns with p_max_pu
+                        capacity_variable = n.model[f"{c}-p_nom"].sel(name=ext_i)
                         # LHS
                         if c == "Link":
                             eff = xr.DataArray(df.loc[gen, "efficiency"])
@@ -276,21 +285,23 @@ def thermal_must_run_constraint(
     n : pypsa.Network
         PyPSA network object to which the constraint will be applied.
     min_must_run_ratio : float
-        Share of thermal generation / total load per snapshot
+        Share of thermal generation / electricity load of the country per snapshot
     country : str
         Country for which the constraint is applied.
     """
     # RHS (Right Hand Side):
-    # min_must_run_ratio * total load per snapshot
-    rhs = (
-        min_must_run_ratio
-        * n.loads_t.p_set.T.groupby(n.loads.carrier).sum().T["Electricity"]
-    )
+    # min_must_run_ratio * electricity load of the country per snapshot
+    load_id = n.loads[
+        (n.loads.carrier == "Electricity") & (n.loads.country == country)
+    ].index
+    rhs = min_must_run_ratio * get_as_dense(n, "Load", "p_set")[load_id].sum(axis=1)
     # LHS (Left Hand Side):
     # sum of all thermal generation dispatch variables per snapshot
     lhs = 0
     for c in ["Generator", "StorageUnit", "Link"]:
         df = n.df(c)
+        if df.empty:
+            continue
         p_gen = "p" if c != "StorageUnit" else "p_dispatch"
         # thermal assets index --------------------------------------------------------
         thermal_asset_index = df[
@@ -319,6 +330,13 @@ def thermal_must_run_constraint(
                 gen_var = gen_var.mul(eff)
             # get dispatch variable sum
             lhs += gen_var.sum("name")
+    # skip the constraint if the country has no thermal plants (e.g. all phased
+    # out), as it cannot be met and linopy cannot build a constraint without variables
+    if isinstance(lhs, int):
+        logger.warning(
+            f"Skipping thermal must run for {country}: no thermal plants found."
+        )
+        return
     # define constraint ------------------------------------------------------
     print(
         f"....add minimum thermal must run as {round(min_must_run_ratio*100)}% "
@@ -375,11 +393,9 @@ def re_pow_generation_constraint(
                 & (df[bus_name].str.contains("HVELEC"))
             ].index
             if not res_gen.empty:
-                # Get var and weights
+                # Get var and weights (weights are per snapshot, not per asset)
                 gen_var = n.model[f"{c}-{p_gen}"].loc[:, res_gen]
-                weight_gen = (
-                    n.snapshot_weightings["objective"].reindex(df.index).to_xarray()
-                )
+                weight_gen = n.snapshot_weightings["objective"]
                 if c == "Link":
                     eff = xr.DataArray(df.loc[res_gen, "efficiency"])
                     lhs += (weight_gen * gen_var.mul(eff)).sum().sum()
@@ -463,11 +479,9 @@ def add_energy_independence_constraint(
     # Get the local generators by excluding the import fuel supply generators
     fs_loc_gen = [ele for ele in fs_gen if ele not in fs_imp_gen]  # local generators
 
-    # Get var and weights
+    # Get var and weights (weights are per snapshot, not per asset)
     gen_var = n.model["Generator-p"]
-    weight_gen = (
-        n.snapshot_weightings["objective"].reindex(n.generators.index).to_xarray()
-    )
+    weight_gen = n.snapshot_weightings["objective"]
     # Primary energy import (for imported fossil generators)
     gen_var_imp = gen_var.loc[:, fs_imp_gen]
     pe_imp = (weight_gen * gen_var_imp).sum().sum()
@@ -479,10 +493,12 @@ def add_energy_independence_constraint(
     # Fossil-free Generators (e.g., Solar, Wind, Hydro, Geothermal)
     for c in ["Generator", "StorageUnit"]:
         df = n.df(c)
+        if df.empty:
+            continue
         p_gen = "p" if c != "StorageUnit" else "p_dispatch"
-        # Get var and weights
+        # Get var and weights (weights are per snapshot, not per asset)
         gen_var = n.model[f"{c}-{p_gen}"]
-        weight_gen = n.snapshot_weightings["objective"].reindex(df.index).to_xarray()
+        weight_gen = n.snapshot_weightings["objective"]
         for res in ["Solar", "Wind", "Geothermal", "Water"]:
             # Local generators
             res_gen_loc = df[

@@ -8,6 +8,10 @@
 
 ### Fixed
 - Fix `add_brownfield` keeping assets in the network one model year after their lifetime ends. ([:material-source-pull:155](https://github.com/agoenergy/pypsa-spice/pull/155) by @sasa821)
+- Fix the `thermal_must_run` custom constraint using the load of all countries instead of its own, and skip it with a warning for a country without thermal plants instead of stopping the run. ([:material-source-pull:153](https://github.com/agoenergy/pypsa-spice/pull/153) by @sasa821 and @nhlong2701)
+- Fix the `capacity_factor_constraint` custom constraint being too loose when a country has more than one extendable plant of the same type, and make it weight each snapshot by the hours it represents, so the limit also holds with clustered days. ([:material-source-pull:151](https://github.com/agoenergy/pypsa-spice/pull/151) by @sasa821 and @nhlong2701)
+- Fix the `energy_independence` custom constraint having no effect in the optimization. ([:material-source-pull:148](https://github.com/agoenergy/pypsa-spice/pull/148) by @sasa821)
+- Fix the `res_generation` custom constraint having no effect in the optimization. ([:material-source-pull:146](https://github.com/agoenergy/pypsa-spice/pull/146) by @sasa821)
 - Fix `build_skeleton` and PyPSA-SPICE-Vis only working when started from the repository root. ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @nhlong2701)
 - Fix config key mismatches: the `capacity_factor_constraint` template and docs now use `value` (as read by `solve_network`) instead of `values`, and `add_baseyear` now reads `number_of_days` from `scenario_configs.resolution` when `method: clustered`. ([:material-source-pull:142](https://github.com/agoenergy/pypsa-spice/pull/142) by @nhlong2701)
 - Fix the web input editor locking value columns that still hold `Please fill here` (e.g. costs in a fresh skeleton) while leaving row key columns such as `year` editable. Only the columns that `build_skeleton` asks users to fill are now editable, in fresh and filled CSVs alike. ([:material-source-pull:141](https://github.com/agoenergy/pypsa-spice/pull/141) by @nhlong2701)
@@ -30,6 +34,8 @@
 - **Web workspace (beta):** The web workspace is under active development and is not a fully released product, so features and layouts may change. It saves edits directly to your input files, so keep your data under version control. To try it, install [Node.js](https://nodejs.org/), update your environment (using `conda env update -f envs/environment.yaml --prune`), and start it with `python pypsa-spice-web/app.py` from the activated environment. See the [web workspace documentation](../visualisation-tool/web-workspace.md) for details.
 
 - **New test dependency:** We have added `pytest` to `envs/environment.yaml`. Update your environment (using `conda env update -f envs/environment.yaml --prune`) and run the tests from the root of the repository with `python -m pytest`. See [Tests](../contributing/contributing.md#tests) in the contributing guide.
+
+- **Check `math_symbol` if you use the `res_generation` constraint:** The `res_generation` constraint now works again, so projects with `activate: true` will get different results. `math_symbol: ">="` makes `res_generation_share` a **minimum** renewable share and `"<="` makes it a **maximum**. Earlier templates set `"<="` by default, so check that your `scenario_config.yaml` uses the one you mean. New projects now use `">="` by default.
 
 --8<-- "releases/v2.1.0.md"
 --8<-- "releases/v2.0.0.md"
