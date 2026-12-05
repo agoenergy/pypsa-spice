@@ -284,17 +284,51 @@ def test_capacity_factor_of_extendable_plants(number_of_plants):
     assert generation / (capacity * len(n.snapshots)) == pytest.approx(0.5)
 
 
+def test_capacity_factor_with_clustered_days():
+    """CCGT should run at 50% over the year, weighting each hour by its days.
+
+    Winter (10 MW load) represents 300 days, summer (2 MW) 65 days.
+    """
+    n = base_network(snapshots=2)
+    n.snapshot_weightings.loc[:, :] = [[300] * 3, [65] * 3]
+    n.loads_t.p_set["load"] = [10.0, 2.0]
+    n.add("Bus", "XY_GASN")
+    n.add("Generator", "XY_TGEN_GAS", bus="XY_GASN", p_nom=100, type="GAS_SUPPLY")
+    n.add(
+        "Link",
+        "XY_GASN_to_XY_HVELEC_by_CCGT",
+        bus0="XY_GASN",
+        bus1="XY_HVELEC",
+        p_nom_extendable=True,
+        efficiency=0.5,
+        capital_cost=1,
+        type="CCGT",
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    capacity_factor_constraint(n, "XY", cf_dict={"CCGT": 0.5})
+    n.optimize.solve_model(solver_name="highs")
+
+    weights = n.snapshot_weightings.generators
+    generation = (n.links_t.p0.iloc[:, 0] * weights).sum()
+    capacity = n.links.p_nom_opt.iloc[0] * weights.sum()
+    assert generation / capacity == pytest.approx(0.5)
+
+
 # --------------------------------- THERMAL MUST RUN ----------------------------------
-def test_thermal_must_run_uses_load_of_its_own_country():
+def test_thermal_must_run_uses_load_and_plants_of_its_own_country():
     """Coal in XY should cover 50% of the load in XY only (10 MW), so 5 MW.
 
     - XY has a 10 MW load, and YZ has a 6 MW load. They are not connected.
-    - Both have free wind, so without the constraint coal would not run.
+    - Both have free hydro (HDAM), so without the constraint coal would not run.
     - The load in YZ should not count. If it did, coal in XY would run at
     50% of (10 + 6) = 8 MW, which is not correct. It should run at 50% of 10 MW = 5 MW.
+    - YZ has cheaper coal, which should not count for XY. If it did, the model would
+    run coal in YZ instead of XY.
     """
     # The load in XY and coal in XY are defined in base_network(), so we only need to
-    # add YZ and its load.
+    # add YZ with its load and coal.
     n = base_network()
     n.add("Bus", "YZ_HVELEC")
     n.add(
@@ -305,13 +339,22 @@ def test_thermal_must_run_uses_load_of_its_own_country():
         carrier="Electricity",
         country="YZ",
     )
+    n.add(
+        "Generator",
+        "coal_YZ",
+        bus="YZ_HVELEC",
+        p_nom=100,
+        marginal_cost=5,  # cheaper than coal in XY (10)
+        type="SubC",
+        country="YZ",
+    )
     for country in ["XY", "YZ"]:
         n.add(
             "Generator",
-            f"wind_{country}",
+            f"hydro_{country}",
             bus=f"{country}_HVELEC",
             p_nom=100,
-            type="WTON",
+            type="HDAM",
             country=country,
         )
 
@@ -320,3 +363,4 @@ def test_thermal_must_run_uses_load_of_its_own_country():
     n.optimize.solve_model(solver_name="highs")
 
     assert n.generators_t.p["coal"].to_numpy() == pytest.approx(5)  # every snapshot
+    assert n.generators_t.p["coal_YZ"].to_numpy() == pytest.approx(0)
