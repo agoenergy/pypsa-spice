@@ -461,11 +461,9 @@ def add_energy_independence_constraint(
     # Get the local generators by excluding the import fuel supply generators
     fs_loc_gen = [ele for ele in fs_gen if ele not in fs_imp_gen]  # local generators
 
-    # Get var and weights
+    # Get var and weights (weights are per snapshot, not per asset)
     gen_var = n.model["Generator-p"]
-    weight_gen = (
-        n.snapshot_weightings["objective"].reindex(n.generators.index).to_xarray()
-    )
+    weight_gen = n.snapshot_weightings["objective"]
     # Primary energy import (for imported fossil generators)
     gen_var_imp = gen_var.loc[:, fs_imp_gen]
     pe_imp = (weight_gen * gen_var_imp).sum().sum()
@@ -477,10 +475,12 @@ def add_energy_independence_constraint(
     # Fossil-free Generators (e.g., Solar, Wind, Hydro, Geothermal)
     for c in ["Generator", "StorageUnit"]:
         df = n.df(c)
+        if df.empty:
+            continue
         p_gen = "p" if c != "StorageUnit" else "p_dispatch"
-        # Get var and weights
+        # Get var and weights (weights are per snapshot, not per asset)
         gen_var = n.model[f"{c}-{p_gen}"]
-        weight_gen = n.snapshot_weightings["objective"].reindex(df.index).to_xarray()
+        weight_gen = n.snapshot_weightings["objective"]
         for res in ["Solar", "Wind", "Geothermal", "Water"]:
             # Local generators
             res_gen_loc = df[

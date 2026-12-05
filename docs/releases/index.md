@@ -7,6 +7,7 @@
 - Support piecewise linear efficiency and rate curves for thermal power units.
 
 ### Fixed
+- Fix the `energy_independence` custom constraint having no effect in the optimization. ([:material-source-pull:148](https://github.com/agoenergy/pypsa-spice/pull/148) by @sasa821)
 - Fix the `res_generation` custom constraint having no effect in the optimization. ([:material-source-pull:146](https://github.com/agoenergy/pypsa-spice/pull/146) by @sasa821)
 - Fix `build_skeleton` and PyPSA-SPICE-Vis only working when started from the repository root. ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @nhlong2701)
 - Fix config key mismatches: the `capacity_factor_constraint` template and docs now use `value` (as read by `solve_network`) instead of `values`, and `add_baseyear` now reads `number_of_days` from `scenario_configs.resolution` when `method: clustered`. ([:material-source-pull:142](https://github.com/agoenergy/pypsa-spice/pull/142) by @nhlong2701)

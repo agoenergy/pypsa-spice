@@ -7,7 +7,10 @@
 import pandas as pd
 import pypsa
 import pytest
-from custom_constraints import re_pow_generation_constraint  # from scripts/
+from custom_constraints import (  # from scripts/
+    add_energy_independence_constraint,
+    re_pow_generation_constraint,
+)
 
 
 def base_network(snapshots=4):
@@ -99,3 +102,75 @@ def test_renewable_share_with_differing_snapshot_weightings():
     n.optimize.solve_model(solver_name="highs")
 
     assert n.generators.p_nom_opt["solar"] == pytest.approx(4)
+
+
+# -------------------------------- ENERGY INDEPENDENCE ---------------------------------
+def add_imported_gas(n):
+    """Add cheap imported gas to the network (cheaper than local coal and gas)."""
+    n.add(
+        "Generator",
+        "XY_TGEN_GAS-IMP",
+        bus="XY_HVELEC",
+        p_nom=100,
+        marginal_cost=1,
+        type="GAS_SUPPLY",
+        carrier="Gas",
+        country="XY",
+    )
+
+
+def test_energy_independence_with_local_fuel():
+    """Local gas should be 60% of the gas supply.
+
+    Imported gas is cheaper, so without the constraint the model would only import.
+    """
+    n = base_network()
+    add_imported_gas(n)
+    n.add(
+        "Generator",
+        "XY_TGEN_GAS",
+        bus="XY_HVELEC",
+        p_nom=100,
+        marginal_cost=5,
+        type="GAS_SUPPLY",
+        carrier="Gas",
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    add_energy_independence_constraint(n, "XY", ei_frac=0.6, pe_con_frac={})
+    n.optimize.solve_model(solver_name="highs")
+
+    local = n.generators_t.p["XY_TGEN_GAS"].sum()
+    imported = n.generators_t.p["XY_TGEN_GAS-IMP"].sum()
+    assert local / (local + imported) == pytest.approx(0.6)
+
+
+def test_energy_independence_with_renewables():
+    """Solar counts as local energy, multiplied by its primary energy factor (1.5).
+
+    - The 10 MW load is covered by solar and imported gas: solar + gas = 10.
+    - Primary energy: local = 1.5 * solar, imported = gas.
+    - Local must be 60% of the total: 1.5 * solar = 0.6 * (1.5 * solar + gas).
+    - Together, this gives solar = gas = 5 MW.
+
+    Without the factor, solar would be 60% of the load, so 6 MW.
+    """
+    n = base_network()
+    add_imported_gas(n)
+    n.add(
+        "Generator",
+        "solar",
+        bus="XY_HVELEC",
+        p_nom_extendable=True,
+        capital_cost=20,  # more expensive than imported gas, cheaper than local coal
+        type="PHOT",
+        carrier="Solar",
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    add_energy_independence_constraint(n, "XY", ei_frac=0.6, pe_con_frac={"Solar": 1.5})
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators.p_nom_opt["solar"] == pytest.approx(5)
