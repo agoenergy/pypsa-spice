@@ -150,7 +150,7 @@ def find_skeleton_columns(configurations: dict) -> dict[str, dict[str, list[str]
     scenario = configurations["path_configs"]["input_scenario_name"]
     prefix = f"{REFERENCE_SCENARIO}/"
     return {
-        (f"{scenario}/{name[len(prefix):]}" if name.startswith(prefix) else name): {
+        (f"{scenario}/{name[len(prefix) :]}" if name.startswith(prefix) else name): {
             kind: list(columns) for kind, columns in file_columns.items()
         }
         for name, file_columns in _SKELETON_CACHE[key].items()

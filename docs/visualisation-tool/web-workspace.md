@@ -31,29 +31,27 @@ The existing [PyPSA-SPICE-Vis](pypsa-spice-vis.md) Streamlit tool remains availa
 
 ## How to start it
 
-The web workspace needs the `hotpot` Conda environment and [Node.js](https://nodejs.org/) with `npm`.
-From the repository root, update the environment once:
+From the repository root, start the workspace with:
 
 ```bash
-conda env update -n hotpot -f envs/environment.yaml
-```
-
-Then start the workspace:
-
-```bash
-conda activate hotpot
-python pypsa-spice-web/app.py
+pixi run web
 ```
 
 Open <http://127.0.0.1:8000/ui/> in your browser. Press `Ctrl+C` in the terminal to stop it.
 
+Pixi installs everything the workspace needs, including Node.js, so there is nothing else to install
+(see [Installation](../getting-started/installation.md)).
 The first start installs the frontend packages and builds the interface, which takes a minute.
 Later starts rebuild the interface only when it has changed, for example after `git pull`.
+
+To work on the workspace itself, start it in development mode with `pixi run web-dev`. It serves the interface at
+<http://127.0.0.1:5173/ui/> and shows changes to the frontend and backend code right away, without restarting.
+Before opening a pull request, run the frontend checks (formatting, tests and build) with `pixi run frontend-check`.
 
 ## Check the inputs of a scenario (beta)
 
 Before you run the model, open **Review & run** and select **Check inputs** in the **Input check** panel.
-The check runs the same tests as `snakemake -c1 input_consistency_check` on the scenario selected in the
+The check runs the same tests as `pixi run check-inputs` on the scenario selected in the
 workspace bar and the global inputs, using the years, currency, and regions from `base_config.yaml`.
 It takes a few seconds.
 

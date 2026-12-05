@@ -11,9 +11,8 @@ import sys
 import streamlit as st
 from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
-from styles import use_flexo
-
 from scripts.get_params import DATA_DIR, GetParams
+from styles import use_flexo
 
 
 @st.cache_data
@@ -227,7 +226,6 @@ if __name__ == "__main__":
     )
 
     with st.sidebar:
-
         # Select project
         st.session_state.project = st.selectbox(
             ":material/globe: Project :",

@@ -21,7 +21,6 @@ from pandas.errors import InvalidIndexError
 warnings.filterwarnings("ignore")
 
 if __name__ == "__main__":
-
     snakemake: Any = globals().get("snakemake")
     if snakemake is None:
         from _helpers import mock_snakemake

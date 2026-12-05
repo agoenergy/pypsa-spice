@@ -1,0 +1,142 @@
+# SPDX-FileCopyrightText: PyPSA-SPICE Developers
+
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[workspace]
+name = "hotpot"
+channels = ["conda-forge", "bioconda", "Gurobi"]
+platforms = ["linux-64", "osx-64", "osx-arm64", "win-64"]
+
+# ------------------------- core functionality of PyPSA-SPICE --------------------------
+[dependencies]
+colorama = "==0.4.6"
+linopy = "==0.5.7"
+numpy = "==1.26.4"
+pandas = "==2.3.1"
+plotly = "==6.3.0"
+progressbar2 = "==4.5.0"
+pypsa = "==1.0.6"
+python = "==3.12.11"
+python-dotenv = "==1.0.1"
+pyyaml = "==6.0.3"
+"ruamel.yaml" = "==0.18.17"
+snakemake-minimal = "==9.9.0"
+tsam = "==2.3.9"
+xarray = "==2025.8.0"
+
+[tasks]
+build-skeleton = "snakemake -c1 build_skeleton"
+check-inputs = "snakemake -c1 input_consistency_check"
+solve = "snakemake -call"
+
+# ----------------------------------- Gurobi solver ------------------------------------
+[feature.gurobi.dependencies]
+gurobi = "==12.0.3"
+
+
+# ----------------------------------- Streamlit app -----------------------------------
+[feature.vis.dependencies]
+streamlit = "==1.55.0"
+
+[feature.vis.pypi-dependencies]
+streamlit-extras = "==1.5.0"
+streamlit-js-eval = "==0.1.7"
+
+[feature.vis.tasks]
+vis = "streamlit run pypsa-spice-vis/main.py"
+
+# ---------------------------------- Web UI: backend -----------------------------------
+[feature.web-backend.dependencies]
+fastapi = "==0.141.1"
+uvicorn-standard = "==0.54.0"
+
+# the backend builds and serves the frontend, so these tasks also need web-frontend
+[feature.web-backend.tasks]
+web = "python pypsa-spice-web/app.py"
+web-dev = "python pypsa-spice-web/app.py --dev"
+
+# ---------------------------------- Web UI: frontend ----------------------------------
+[feature.web-frontend.dependencies]
+nodejs = "==22.23.5"
+
+[feature.web-frontend.tasks]
+frontend-check = { cmd = "npm ci && npm run format:check && npm test && npm run build", cwd = "pypsa-spice-web/frontend" }
+
+# -------------------------------------- Testing ---------------------------------------
+[feature.test.dependencies]
+pytest = "==9.1.1"
+
+[feature.test.tasks]
+test = "python -m pytest"
+
+# ------------------------------- Linting and formatting -------------------------------
+[feature.lint.dependencies]
+pre-commit = "==4.3.0"
+
+[feature.lint.tasks]
+lint = "pre-commit run --all-files"
+lint-update = "pre-commit autoupdate"
+
+# ------------------------------------- Notebooks --------------------------------------
+[feature.notebook.dependencies]
+ipykernel = "==6.30.0"
+
+# ----------------------------------- Documentation ------------------------------------
+[feature.docs.dependencies]
+glib = "==2.84.3"
+mkdocs-material = "==9.6.16"
+mkdocs-video = "==1.5.0"
+pydyf = "==0.10.0"
+pymdown-extensions = "==10.16.1"
+python = "==3.12.11"
+weasyprint = "==62.3"
+
+[feature.docs.pypi-dependencies]
+markdown-katex = "==202406.1035"
+mkdocs-awesome-pages-plugin = "==2.10.0"
+mkdocs-to-pdf = "==0.10.1"
+
+[feature.docs.tasks]
+docs = "mkdocs serve -a 127.0.0.1:8001"
+docs-build = "mkdocs build"
+docs-pdf = { cmd = "mkdocs build", env = { BUILD_PDF = "1" } }
+
+# --------------------------------- Environment groups ---------------------------------
+[environments]
+# The default environment which is needed for PyPSA-SPICE users to run the model and
+# do some post processing and visualization. 
+default = { features = [
+	"gurobi",
+	"vis",
+	"web-backend",
+	"web-frontend",
+], solve-group = "default" }
+
+# The difference between the default environment and the dev environment is that
+# the dev environment has additional dependencies for development, testing, and 
+# documentation. The dev environment is intended for developers who want to contribute to PyPSA-SPICE.
+dev = { features = [
+	"gurobi",
+	"lint",
+	"notebook",
+	"test",
+	"vis",
+	"web-backend",
+	"web-frontend",
+], solve-group = "default" }
+
+# The server environment is intended for running PyPSA-SPICE on a server without the
+# need for visualization or web interface.
+server = { features = ["gurobi"], solve-group = "default" }
+
+# The CI environment is intended for running tests in our automation pipeline.
+ci = { features = ["lint", "test"], solve-group = "default" }
+
+# The frontend environment only has Node.js, to check the web UI frontend in CI.
+frontend = { features = [
+	"web-frontend",
+], no-default-feature = true, solve-group = "default" }
+
+# The docs environment is intended for building the documentation. It has additional
+# dependencies for building the documentation.
+docs = { features = ["docs"], no-default-feature = true }

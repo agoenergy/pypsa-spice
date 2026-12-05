@@ -75,8 +75,9 @@ def renewable_potential_constraint(
                 ]  # This is the maximum capacity possible per type per carrier
                 if new_asset_index in n.df(c).index:
                     if c == "Link":
-                        avail_potential = avail_potential / (
-                            n.df(c).loc[new_asset_index, "efficiency"]
+                        avail_potential = (
+                            avail_potential
+                            / (n.df(c).loc[new_asset_index, "efficiency"])
                         )  # if component is link,
                         # converting technical power potential to thermal potential
                     existing_assets = [x for x in n.df(c).index if row["name"] in x]
@@ -98,9 +99,9 @@ def renewable_potential_constraint(
                         n.df(c).loc[new_asset_index, "p_nom_max"]
                         > remain_tech_potential
                     ):
-                        n.df(c).loc[
-                            new_asset_index, "p_nom_max"
-                        ] = remain_tech_potential
+                        n.df(c).loc[new_asset_index, "p_nom_max"] = (
+                            remain_tech_potential
+                        )
                         # if remaining potential is small than new p_max_pu,
                         # then set the remaining potential as new p_max_pu
         check_assets = (
@@ -186,7 +187,7 @@ def capacity_factor_constraint(n: pypsa.Network, country: str, cf_dict: dict):
     for gen_type in cf_dict:
         print(
             "....adding maximum capacity factor constraint: "
-            f"{gen_type} - {(cf_dict[gen_type]*100):.2f}%"
+            f"{gen_type} - {(cf_dict[gen_type] * 100):.2f}%"
         )
         for c in ["Generator", "StorageUnit", "Link"]:
             df = n.df(c)
@@ -339,7 +340,7 @@ def thermal_must_run_constraint(
         return
     # define constraint ------------------------------------------------------
     print(
-        f"....add minimum thermal must run as {round(min_must_run_ratio*100)}% "
+        f"....add minimum thermal must run as {round(min_must_run_ratio * 100)}% "
         f"of power load per snapshot for {country}"
     )
     n.model.add_constraints(lhs, ">=", rhs, name=f"thermal_must_run_limit_{country}")
@@ -397,15 +398,15 @@ def re_pow_generation_constraint(
         .sum()
     )
     print(
-        f"....add minimum renewable generation as: {round(res_generation_share*100)}% "
-        f"of total power load in {country}"
+        "....add minimum renewable generation as: "
+        f"{round(res_generation_share * 100)}% of total power load in {country}"
     )
 
     n.model.add_constraints(
         lhs,
         math_symbol,
         rhs,
-        name=f"RE share of {round(res_generation_share*100)}% in {country}",
+        name=f"RE share of {round(res_generation_share * 100)}% in {country}",
     )
 
 
@@ -558,7 +559,6 @@ def add_maximum_power_generation_constraint(
                 bus_name = "bus1" if c == "Link" else "bus"
 
                 if not df.empty:
-
                     gen_index = df[
                         (df.country == country)
                         & (df.type == gen_type)
@@ -710,7 +710,6 @@ def add_reserve_margin(
     if method == "static":
         _add_reserve_margin_static(n, EP_LOAD, country)
     elif method == "dynamic":
-
         for c in ["Generator", "StorageUnit", "Link"]:
             df = n.df(c)
             # select index of the components

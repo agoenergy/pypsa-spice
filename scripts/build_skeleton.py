@@ -1154,8 +1154,8 @@ def create_dac_links(
                 "bus3": np.NAN,  # Unused
                 "type": "DAC",
                 "carrier": "CO2",
-                # "efficiency": 1,          # Efficiency of CO2 capture/storage
-                # "efficiency2": -0.5,      # Electricity consumed per unit CO2 captured
+                # efficiency (1, CO2 capture/storage) and efficiency2 (-0.5,
+                # electricity consumed per unit CO2 captured) are not set here
             }
         )
         country_dac_df["country"] = country
