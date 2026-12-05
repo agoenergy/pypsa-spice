@@ -31,13 +31,13 @@ SPDX-License-Identifier: GPL-2.0-or-later
 [Docs badge]: https://img.shields.io/badge/docs-online-blue?logo=materialformkdocs&logoColor=white
 [Docs]: https://agoenergy.github.io/pypsa-spice/
 
-[PyPSA version badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/feature/pixi/pixi.toml&query=%24.dependencies.pypsa&label=pypsa
+[PyPSA version badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies.pypsa&label=pypsa
 [PyPSA version]: https://pypi.org/project/pypsa/
 
-[Python version badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/feature/pixi/pixi.toml&query=%24.dependencies.python&label=python&logo=python&logoColor=white
+[Python version badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies.python&label=python&logo=python&logoColor=white
 [Python version]: https://www.python.org/
 
-[Snakemake badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/feature/pixi/pixi.toml&query=%24.dependencies%5B%27snakemake-minimal%27%5D&label=snakemake&color=brightgreen
+[Snakemake badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies%5B%27snakemake-minimal%27%5D&label=snakemake&color=brightgreen
 [Snakemake]: https://snakemake.readthedocs.io
 
 [Pixi badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/prefix-dev/pixi/main/assets/badge/v0.json
