@@ -92,7 +92,7 @@ class AddBaseNetwork:
                 class_name="Store",
                 name=f"{country}_atmosphere",
                 e_nom_extendable=True,
-                # e_min_pu=-1, # activate to allow negative emission # noqa: E800
+                # e_min_pu=-1, # activate to allow negative emission # noqa: ERA001
                 carrier="CO2",
                 bus=f"{country}_ATMP",
                 country=country,
@@ -612,7 +612,7 @@ class AddBaseNetwork:
             bus=buses,
             country=[x.split("_")[0] for x in buses],
             carrier="ENS",
-            # sign=1e-3,  # Adjust sign to measure p or p_nom in kW or MW  # noqa: E800
+            # sign=1e-3,  # Adjust sign to measure p or p_nom in kW or MW  # noqa: ERA001
             marginal_cost=1e5,  # Eur/MWh
             # intersect between macroeconomic and survey-based willingness to pay
             # http://journal.frontiersin.org/article/10.3389/fenrg.2015.00055/full
@@ -724,19 +724,19 @@ class AddBaseNetwork:
             map_snapshots_to_periods["RepresentativeDay"] = map_snapshots_to_periods[
                 "PeriodNum"
             ].map(last_hour.set_index(["PeriodNum"])["day_of_year"].to_dict())
-            map_snapshots_to_periods[
-                "last_hour_RepresentativeDay"
-            ] = map_snapshots_to_periods["PeriodNum"].map(
-                last_hour.reset_index()
-                .set_index(["PeriodNum"])["day_of_year"]
-                .to_dict()
+            map_snapshots_to_periods["last_hour_RepresentativeDay"] = (
+                map_snapshots_to_periods["PeriodNum"].map(
+                    last_hour.reset_index()
+                    .set_index(["PeriodNum"])["day_of_year"]
+                    .to_dict()
+                )
             )
-            map_snapshots_to_periods[
-                "first_hour_RepresentativeDay"
-            ] = map_snapshots_to_periods["PeriodNum"].map(
-                first_hour.reset_index()
-                .set_index(["PeriodNum"])["day_of_year"]
-                .to_dict()
+            map_snapshots_to_periods["first_hour_RepresentativeDay"] = (
+                map_snapshots_to_periods["PeriodNum"].map(
+                    first_hour.reset_index()
+                    .set_index(["PeriodNum"])["day_of_year"]
+                    .to_dict()
+                )
             )
 
             snapshot_weightings = self.network.snapshot_weightings.mul(
@@ -805,9 +805,9 @@ class AddBaseNetwork:
                 ].index
                 # marginal_cost of Links (CURRENCY/MWh_th) = co2 price (CURRENCY/tCO2) *
                 # emission factors (tCO2/MWh_th)
-                self.network.links.loc[
-                    emit_links, "marginal_cost"
-                ] += self.network.links.loc[emit_links, "efficiency2"].mul(co2price)
+                self.network.links.loc[emit_links, "marginal_cost"] += (
+                    self.network.links.loc[emit_links, "efficiency2"].mul(co2price)
+                )
 
 
 if __name__ == "__main__":
@@ -874,7 +874,7 @@ if __name__ == "__main__":
         c.add_ev_storage()
         print("Finish adding transport sector for base year")
     c.add_load_shedding()
-    # c.add_noisy_cost() # noqa: E800
+    # c.add_noisy_cost() # noqa: ERA001
     c.remove_abundant_components()
     c.add_temporal_aggregation(
         method=(scenario_configs["scenario_configs"]["resolution"]["method"])

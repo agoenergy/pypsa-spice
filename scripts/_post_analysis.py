@@ -2789,7 +2789,6 @@ class OutputTables(Plots):
                     & ~df.carrier.isin(["ENS", "EXS"])
                 ]
                 if c.name == "Link":
-
                     ind_supply_cap = (
                         (ind_supply.p_nom_opt * ind_supply.efficiency)
                         .groupby(
@@ -2902,7 +2901,6 @@ class OutputTables(Plots):
                         .to_frame()
                     )
                 else:
-
                     c_gen = (
                         (
                             -c.pnl.p1[ind_supply]

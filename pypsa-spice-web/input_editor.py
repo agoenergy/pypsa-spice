@@ -262,8 +262,7 @@ def _technology_sector_mapping(settings_path: Path) -> dict[str, str]:
         return {}
     with mapping_path.open(encoding="utf-8-sig", newline="") as handle:
         return {
-            (row.get("original_names") or "")
-            .strip(): (row.get("sector") or "")
+            (row.get("original_names") or "").strip(): (row.get("sector") or "")
             .strip()
             .lower()
             for row in csv.DictReader(handle)
@@ -876,7 +875,9 @@ def _compare_flat_values(
         status = (
             "added"
             if path not in left
-            else "removed" if path not in right else "changed"
+            else "removed"
+            if path not in right
+            else "changed"
         )
         country = path[0] if item_prefix == "country" and path else ""
         parameter_path = path[1:] if country else path

@@ -12,21 +12,45 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 <!-- badges-begin -->
 [![License][license badge]][license]
+[![Release][Release badge]][Release]
+[![Docs][Docs badge]][Docs]
 [![PyPSA version][PyPSA version badge]][PyPSA version]
+[![Python version][Python version badge]][Python version]
 [![Snakemake][Snakemake badge]][Snakemake]
+[![Pixi][Pixi badge]][Pixi]
 [![Code style][Code style badge]][Code style]
+[![Lint][Lint badge]][Lint]
+[![Pylint][Pylint badge]][Pylint]
 
-[license badge]: https://eddelbuettel.github.io/badges/GPL2+.svg
+[license badge]: https://img.shields.io/badge/license-GPL--2.0--or--later-blue?logo=gnu&logoColor=white
 [license]: https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html
 
-[PyPSA version badge]: https://img.shields.io/pypi/v/pypsa?label=pypsa
+[Release badge]: https://img.shields.io/github/v/release/agoenergy/pypsa-spice?logo=github
+[Release]: https://github.com/agoenergy/pypsa-spice/releases
+
+[Docs badge]: https://img.shields.io/badge/docs-online-blue?logo=materialformkdocs&logoColor=white
+[Docs]: https://agoenergy.github.io/pypsa-spice/
+
+[PyPSA version badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies.pypsa&label=pypsa
 [PyPSA version]: https://pypi.org/project/pypsa/
 
-[Snakemake badge]: https://img.shields.io/badge/snakemake-minimal==8.10.8-brightgreen.svg?style=flat
+[Python version badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies.python&label=python&logo=python&logoColor=white
+[Python version]: https://www.python.org/
+
+[Snakemake badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies%5B%27snakemake-minimal%27%5D&label=snakemake&color=brightgreen
 [Snakemake]: https://snakemake.readthedocs.io
 
-[Code style badge]: https://img.shields.io/badge/code%20style-black-000000.svg
-[Code style]: https://github.com/ambv/black
+[Pixi badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/prefix-dev/pixi/main/assets/badge/v0.json
+[Pixi]: https://pixi.sh
+
+[Code style badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json
+[Code style]: https://github.com/astral-sh/ruff
+
+[Lint badge]: https://img.shields.io/github/actions/workflow/status/agoenergy/pypsa-spice/pre-commit.yml?branch=develop&label=lint&logo=githubactions&logoColor=white
+[Lint]: https://github.com/agoenergy/pypsa-spice/actions/workflows/pre-commit.yml
+
+[Pylint badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pyproject.toml&query=%24.tool.pylint.main%5B%27fail-under%27%5D&label=pylint&prefix=%E2%89%A5%20&color=brightgreen&logo=python&logoColor=white
+[Pylint]: https://pylint.readthedocs.io
 
 <!-- badges-end -->
 
@@ -49,51 +73,43 @@ The model workflow has been designed to be more accessible compared to other PyP
 
 ## Quick installation
 
-In order to install the application, first make sure you have _git_, _conda_ and optionally _mamba_ installed.
+To install the application, first make sure you have [git](https://git-scm.com/) and [pixi](https://pixi.sh) installed.
 
-Then, clone the source code from GitHub onto your local machine and navigate into the `pypsa-spice` directory. Finally, use the provided `environment.yaml` file to create the _conda_ environment.
+Then, clone the source code from GitHub, go into the `pypsa-spice` directory, and install the environment:
 
 ```bash
 git clone https://github.com/agoenergy/pypsa-spice.git
 cd pypsa-spice
-conda env create -f envs/environment.yaml
+pixi install
 ```
 
-> **Note:** _mamba_ is a faster replacement for _conda_, but its installation is not mandatory. You can use _conda_ instead if you prefer. For installation of _mamba_, please refer to the [installation Guide](docs/getting-started/installation.md#install-python-dependencies)
-
-Once _mamba_ is installed, you can also create the environment more quickly using:
-
-```bash
-mamba env create -f envs/environment.yaml
-```
+There is no environment to activate: run commands with `pixi run`. See the [installation guide](docs/getting-started/installation.md#install-the-dependencies) for the other environments and tasks.
 
 ## Execution of the model builder using template data
 
-To have a first glance of how the model builder works, template data in [example](data/example/) folder can be used. The following command can be executed to run the whole workflow at once. The command will use 1 core (`-j1`) and 1 thread (`-c4`) to execute. For more information, please refer to the [snakemake documentation](https://snakemake.readthedocs.io/en/stable/executing/cli.html) to adjust the cores and threads to use.
+To have a first glance of how the model builder works, template data in [example](data/example/) folder can be used. The following command runs the whole workflow at once:
 
 ```bash
-snakemake -j1 -c4 solve_all_networks
+pixi run solve
 ```
 
-or
+To choose the number of jobs and threads, run Snakemake directly, e.g. with 1 job (`-j1`) and 4 threads (`-c4`):
 
 ```bash
-snakemake -call
+pixi run snakemake -j1 -c4 solve_all_networks
 ```
 
-For more information, please follow the guidance in this documentation website.
+For more information, please refer to the [snakemake documentation](https://snakemake.readthedocs.io/en/stable/executing/cli.html) and follow the guidance in the documentation website.
 
 ## Web workspace (beta)
 
 > [!WARNING]
 > The web workspace in [`pypsa-spice-web/`](pypsa-spice-web/) is a **beta version**. It is under active development and is not a fully released product: features, layouts, and the API may change, and some workflows are still incomplete. It saves edits directly to your input files, so keep your data under version control and check results before using them.
 
-The web workspace is a browser interface to edit model inputs, configure scenarios, run the model, and explore results for a local PyPSA-SPICE project. It needs [Node.js](https://nodejs.org/) with `npm`. From the repository root, update the environment and start it:
+The web workspace is a browser interface to edit model inputs, configure scenarios, run the model, and explore results for a local PyPSA-SPICE project. From the repository root, start it with:
 
 ```bash
-conda env update -n hotpot -f envs/environment.yaml
-conda activate hotpot
-python pypsa-spice-web/app.py
+pixi run web
 ```
 
 Then open <http://127.0.0.1:8000/ui/>. See the [web workspace documentation](docs/visualisation-tool/web-workspace.md) for details.

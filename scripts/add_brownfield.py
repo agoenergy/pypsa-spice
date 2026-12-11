@@ -271,7 +271,7 @@ def get_previous_year_red_hours(n: pypsa.Network) -> tuple[list, pd.DataFrame]:
     previous_year = int(n.snapshots.year.unique()[0])
     year_hours = pd.date_range(
         start=f"{previous_year}-01-01",
-        end=f"{previous_year+1}-01-01",
+        end=f"{previous_year + 1}-01-01",
         freq="h",
         inclusive="left",
     )
@@ -298,7 +298,7 @@ def update_brownfield_snapshots(
     """
     year_hours = pd.date_range(
         start=f"{year}-01-01",
-        end=f"{year+1}-01-01",
+        end=f"{year + 1}-01-01",
         freq="h",
         inclusive="left",
     )
@@ -939,9 +939,9 @@ class AddFutureAssets:
                 ].index
                 # Marginal cost of Links (CURRENCY/MWh_th):
                 # CO2 price (CURRENCY/t_CO2) * emission factor (t_CO2/MWh_th)
-                self.network.links.loc[
-                    emit_links, "marginal_cost"
-                ] += self.network.links.loc[emit_links, "efficiency2"].mul(co2price)
+                self.network.links.loc[emit_links, "marginal_cost"] += (
+                    self.network.links.loc[emit_links, "efficiency2"].mul(co2price)
+                )
 
     # ========================== A̶D̶D̶I̶N̶G̶ ̶S̶P̶I̶C̶E̶ =========================
 
