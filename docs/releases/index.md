@@ -7,6 +7,7 @@
 - Support piecewise linear efficiency and rate curves for thermal power units.
 
 ### Fixed
+- Fix the `reserve_margin` custom constraint failing when the network has no generators, storage units or links, for both the static and the dynamic method. ([:material-source-pull:162](https://github.com/agoenergy/pypsa-spice/pull/162) by @sasa821)
 - Fix the `res_generation` constraint and the output tables using different lists of renewable technologies. Both now use `RENEWABLE_SHARES` in `scripts/_helpers.py`: rooftop PV and biomass CHP now count, waste counts 50%, and storage and hydrogen turbines no longer count. ([:material-source-pull:156](https://github.com/agoenergy/pypsa-spice/pull/156) by @sasa821)
 - Fix `add_brownfield` keeping assets in the network one model year after their lifetime ends. ([:material-source-pull:155](https://github.com/agoenergy/pypsa-spice/pull/155) by @sasa821)
 - Fix the `thermal_must_run` custom constraint using the load of all countries instead of its own, and skip it with a warning for a country without thermal plants instead of stopping the run. ([:material-source-pull:153](https://github.com/agoenergy/pypsa-spice/pull/153) by @sasa821 and @nhlong2701)

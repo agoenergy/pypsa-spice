@@ -9,6 +9,7 @@ import pypsa
 import pytest
 from custom_constraints import (  # from scripts/
     add_energy_independence_constraint,
+    add_reserve_margin,
     capacity_factor_constraint,
     re_pow_generation_constraint,
     thermal_must_run_constraint,
@@ -364,3 +365,74 @@ def test_thermal_must_run_uses_load_and_plants_of_its_own_country():
 
     assert n.generators_t.p["coal"].to_numpy() == pytest.approx(5)  # every snapshot
     assert n.generators_t.p["coal_YZ"].to_numpy() == pytest.approx(0)
+
+
+# ----------------------------------- RESERVE MARGIN -----------------------------------
+@pytest.mark.parametrize("missing_component", ["Generator", "StorageUnit", "Link"])
+@pytest.mark.parametrize("method", ["static", "dynamic"])
+def test_reserve_margin_with_a_missing_component_type(method, missing_component):
+    """The reserve margin also works when one component type is missing.
+
+    - The network has one reserve asset of each type, unless it is the missing one:
+      an extendable gas turbine (Generator), an existing 5 MW battery (StorageUnit)
+      and an extendable gas plant (Link). All count fully (`r_rating` = 1).
+    - The load is 10 MW, so with a 50% reserve, 15 MW must count as reserve.
+    - So the model builds 15 MW of reserve capacity, although 10 MW would be enough
+      for the load.
+    """
+    n = pypsa.Network(snapshots=range(4))
+    n.add("Bus", "XY_HVELEC")
+    n.add(
+        "Load",
+        "load",
+        bus="XY_HVELEC",
+        p_set=10.0,
+        carrier="Electricity",
+        country="XY",
+    )
+    if missing_component != "Generator":
+        n.add(
+            "Generator",
+            "gas_turbine",
+            bus="XY_HVELEC",
+            p_nom_extendable=True,
+            capital_cost=1,
+            type="OCGT",
+            country="XY",
+            r_rating=1.0,
+        )
+    if missing_component != "StorageUnit":
+        n.add(
+            "StorageUnit",
+            "battery",
+            bus="XY_HVELEC",
+            p_nom=5,
+            max_hours=100,
+            state_of_charge_initial=500,  # full, so it can always provide reserve
+            carrier="Electricity",
+            country="XY",
+            r_rating=1.0,
+        )
+    if missing_component != "Link":
+        n.add("Bus", "XY_GAS")
+        n.add("Store", "gas_tank", bus="XY_GAS", e_nom=1000, e_initial=1000)
+        n.add(
+            "Link",
+            "gas_plant",
+            bus0="XY_GAS",
+            bus1="XY_HVELEC",
+            p_nom_extendable=True,
+            capital_cost=1,
+            type="CCGT",
+            country="XY",
+            r_rating=1.0,
+        )
+
+    n.optimize.create_model()
+    add_reserve_margin(n, EP_LOAD=0.5, EP_VRE=0, CONT=0, country="XY", method=method)
+    n.optimize.solve_model(solver_name="highs")
+
+    reserve_capacity = sum(
+        n.static(c).p_nom_opt.sum() for c in ["Generator", "StorageUnit", "Link"]
+    )
+    assert reserve_capacity == pytest.approx(15)

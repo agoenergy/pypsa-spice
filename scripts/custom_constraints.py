@@ -707,6 +707,11 @@ def add_reserve_margin(
             "Please choose either 'static' or 'dynamic' method for reserve constraint"
         )
 
+    # a component type without any asset with these columns would make the code fail
+    for c in ["Generator", "StorageUnit", "Link"]:
+        n.static(c)["r_rating"] = n.static(c).get("r_rating", 0.0)
+        n.static(c)["country"] = n.static(c).get("country", "")
+
     if method == "static":
         _add_reserve_margin_static(n, EP_LOAD, country)
     elif method == "dynamic":
@@ -919,6 +924,8 @@ def _update_capacity_constraint_non_link(n: pypsa.Network, country: str):
         p_gen = "p" if c != "StorageUnit" else "p_dispatch"
         # select index of the components
         reserve_asset_indices, ext_i, fix_i = __get_reserve_asset_indices(df, country)
+        if reserve_asset_indices.empty:
+            continue
         dispatch = n.model[f"{c}-{p_gen}"].loc[:, reserve_asset_indices]
         reserve = n.model[f"{c}-r"].loc[:, reserve_asset_indices]
         # Get p_max_pu
@@ -968,6 +975,8 @@ def _update_capacity_constraint_links(n: pypsa.Network, country: str):
     df = n.df("Link")
     # select index of the components
     reserve_asset_indices, ext_i, fix_i = __get_reserve_asset_indices(df, country)
+    if reserve_asset_indices.empty:
+        return
     dispatch = n.model["Link-p"].loc[:, reserve_asset_indices]
     reserve = n.model["Link-r"].loc[:, reserve_asset_indices]
     # Get r_rating and efficiencies of links
