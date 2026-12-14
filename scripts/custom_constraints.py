@@ -863,9 +863,11 @@ def _add_operational_reserve_constraint(
         operational_reserve_factor = xr.DataArray(
             df.loc[reserve_asset_indexes, "operational_reserve_factor"]
         )
-        assets_sumed_reserve = (assets_reserve * operational_reserve_factor).sum("name")
+        assets_summed_reserve = (assets_reserve * operational_reserve_factor).sum(
+            "name"
+        )
         # add total reserve of the component to the lhs
-        lhs += assets_sumed_reserve
+        lhs += assets_summed_reserve
     # subtract share of extendable renewable capacities
     ext_i = (
         n.generators[n.generators.country == country].query("p_nom_extendable").index
