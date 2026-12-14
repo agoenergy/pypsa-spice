@@ -185,6 +185,9 @@ extra:
 extra_css:
   - "assets/css/custom.css"
 
+extra_javascript:
+  - "assets/js/gurubase-widget.js"
+
 plugins:
   - search
   - awesome-pages

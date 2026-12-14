@@ -5,6 +5,7 @@
 - Add legend ordering control for stacked column charts in PyPSA-SPICE-Vis.
 - Add minimum curtailment support with curtailment penalty in the optimization objective.
 - Support piecewise linear efficiency and rate curves for thermal power units.
+- Add an "Ask AI" assistant to the documentation site, powered by [Gurubase](https://gurubase.io/). It answers questions from the documentation and the code in this repository, and cites its sources. ([:material-source-pull:165](https://github.com/agoenergy/pypsa-spice/pull/165) by @fatihbaltaci)
 
 ### Fixed
 - Fix the `reserve_margin` custom constraint failing when the network has no generators, storage units or links, for both the static and the dynamic method. ([:material-source-pull:162](https://github.com/agoenergy/pypsa-spice/pull/162) by @sasa821)
