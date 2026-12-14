@@ -21,10 +21,11 @@ import pandas as pd
 import pypsa
 from _helpers import configure_logging, load_scenario_config
 from custom_constraints import (
+    add_capacity_reserve,
     add_energy_independence_constraint,
     add_maximum_power_generation_constraint,
+    add_operational_reserve,
     add_ramp_costs,
-    add_reserve_margin,
     add_storage_constraints,
     capacity_factor_constraint,
     co2_cap_constraint,
@@ -137,24 +138,35 @@ def extra_functionality_linopt(
             )
             constraint_added = True
 
-        # Reserve margin constraint
-        if "reserve_margin" in country_constraints and country_constraints[
-            "reserve_margin"
-        ].get("activate", False):
+        # Capacity reserve: enough firm capacity for the peak load
+        if country_constraints.get("capacity_reserve", {}).get("activate", False):
             if year > base_year:
-                reserve_params = country_constraints["reserve_margin"]
-                add_reserve_margin(
+                params = country_constraints["capacity_reserve"]
+                add_capacity_reserve(
+                    network, epsilon_load=params["epsilon_load"], country=country
+                )
+                constraint_added = True
+            else:
+                print(
+                    "Capacity reserve is not added in the first year of the "
+                    "simulation"
+                )
+
+        # Operational reserve: enough spare capacity in every snapshot
+        if country_constraints.get("operational_reserve", {}).get("activate", False):
+            if year > base_year:
+                params = country_constraints["operational_reserve"]
+                add_operational_reserve(
                     network,
-                    EP_LOAD=reserve_params["epsilon_load"],
-                    EP_VRE=reserve_params["epsilon_vre"],
-                    CONT=reserve_params["contingency"],
-                    method=reserve_params["method"],
+                    epsilon_load=params["epsilon_load"],
+                    epsilon_vre=params["epsilon_vre"],
+                    contingency=params["contingency"],
                     country=country,
                 )
                 constraint_added = True
-            elif year == base_year:
+            else:
                 print(
-                    "Reserve margin constraint is not added in the first year of the "
+                    "Operational reserve is not added in the first year of the "
                     "simulation"
                 )
 
