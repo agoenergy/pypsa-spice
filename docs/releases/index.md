@@ -34,7 +34,7 @@
     - In `technologies.csv`, rename `r_rating` to `operational_reserve_factor`, and add a `capacity_reserve_factor` column.
     - In `scenario_config.yaml`, replace `reserve_margin` with `capacity_reserve` (with `epsilon_load`) if you used `method: static`, or with `operational_reserve` (with `epsilon_load`, `epsilon_vre` and `contingency`) if you used `method: dynamic`. Remove `method`.
 
-    Results of the capacity reserve change because of the new capacity reserve factor. See [Custom constraints](../getting-started/input-data/model-builder-configuration.md#scenario_configyaml-custom-constraints) for details.
+    Until then, building the networks stops with an error that names the missing columns, and solving stops with an error if `reserve_margin` is still activated. An inactive `reserve_margin` is ignored with a warning. Results of the capacity reserve change because of the new capacity reserve factor. See [Custom constraints](../getting-started/input-data/model-builder-configuration.md#scenario_configyaml-custom-constraints) for details.
 
 - **New ramp cost columns in `technologies.csv`:** We have added the `ramp_up_cost` and `ramp_down_cost` columns (currency/MW) to `technologies.csv`. Existing files without these columns still work, with ramp costs set to 0. To use ramp costs, add the columns to your `technologies.csv`, rebuild the networks, and activate `ramp_costs` in the `custom_constraints` section of `scenario_config.yaml`.
 
