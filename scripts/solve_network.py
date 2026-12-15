@@ -190,8 +190,7 @@ def extra_functionality_linopt(
                 constraint_added = True
             else:
                 print(
-                    "Capacity reserve is not added in the first year of the "
-                    "simulation"
+                    "Capacity reserve is not added in the first year of the simulation"
                 )
 
         # Operational reserve: enough spare capacity in every snapshot
