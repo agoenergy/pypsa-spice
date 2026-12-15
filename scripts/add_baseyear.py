@@ -241,7 +241,12 @@ class AddBaseNetwork:
                 node=indexed_inflow_storage_unit["node"],
                 inv_cost=indexed_inflow_storage_unit["inv_cost"],
                 fom_cost=indexed_inflow_storage_unit["fom_cost"],
-                r_rating=indexed_inflow_storage_unit["r_rating"],
+                capacity_reserve_factor=indexed_inflow_storage_unit[
+                    "capacity_reserve_factor"
+                ],
+                operational_reserve_factor=indexed_inflow_storage_unit[
+                    "operational_reserve_factor"
+                ],
                 cyclic_state_of_charge=True,
                 country=indexed_inflow_storage_unit["country"],
             )
@@ -276,7 +281,10 @@ class AddBaseNetwork:
                 node=indexed_storage_unit["node"],
                 inv_cost=indexed_storage_unit["inv_cost"],
                 fom_cost=indexed_storage_unit["fom_cost"],
-                r_rating=indexed_storage_unit["r_rating"],
+                capacity_reserve_factor=indexed_storage_unit["capacity_reserve_factor"],
+                operational_reserve_factor=indexed_storage_unit[
+                    "operational_reserve_factor"
+                ],
                 cyclic_state_of_charge=True,
                 country=indexed_storage_unit["country"],
             )
@@ -304,7 +312,8 @@ class AddBaseNetwork:
             lifetime=np.inf,
             inv_cost=store_links["inv_cost"].values,
             fom_cost=store_links["fom_cost"].values,
-            r_rating=store_links["r_rating"].values,
+            capacity_reserve_factor=store_links["capacity_reserve_factor"].values,
+            operational_reserve_factor=store_links["operational_reserve_factor"].values,
             country=store_links["country"].values,
         )
 
@@ -443,7 +452,8 @@ class AddBaseNetwork:
                 node=clean_gen["node"],
                 inv_cost=clean_gen["inv_cost"],
                 fom_cost=clean_gen["fom_cost"],
-                r_rating=clean_gen["r_rating"],
+                capacity_reserve_factor=clean_gen["capacity_reserve_factor"],
+                operational_reserve_factor=clean_gen["operational_reserve_factor"],
                 country=clean_gen["country"],
             )
 
@@ -501,7 +511,8 @@ class AddBaseNetwork:
             lifetime=np.inf,
             inv_cost=links_df["inv_cost"],
             fom_cost=links_df["fom_cost"],
-            r_rating=links_df["r_rating"],
+            capacity_reserve_factor=links_df["capacity_reserve_factor"],
+            operational_reserve_factor=links_df["operational_reserve_factor"],
             country=links_df["country"],
         )
 

@@ -74,12 +74,14 @@ custom_constraints:
     production_constraint_fuels:
       activate: true
       fuels: ["Bio", "Bit", "Gas", "Oil"]
-    reserve_margin:
+    capacity_reserve: # enough firm capacity (capacity x capacity_reserve_factor) for the peak load
       activate: true
-      epsilon_load: 0.1 # the fraction of load that is considered as reserve (pu)
-      epsilon_vre: 0.1 # the contribution of vre to the reserve (pu)
-      contingency: 1000 # extra contingency (MW)
-      method: static # static or dynamic. If static, ignore epsilon_vre
+      epsilon_load: 0.1 # margin above the peak load (pu)
+    operational_reserve: # enough spare capacity (up to capacity x operational_reserve_factor) in every snapshot
+      activate: false
+      epsilon_load: 0.1 # share of the load covered by reserve (pu)
+      epsilon_vre: 0.1 # share of the variable renewable output covered by reserve (pu)
+      contingency: 1000 # extra reserve, e.g. the largest power plant (MW)
     res_generation:
       activate: true
       math_symbol: ">=" # Left hand side of the formula is the objective
@@ -111,7 +113,9 @@ custom_constraints:
     production_constraint_fuels: 
       activate: true
       fuels: ["Bio", "Bit", "Gas", "Oil"]
-    reserve_margin:
+    capacity_reserve:
+      activate: false
+    operational_reserve:
       activate: false
     res_generation:
       activate: true

@@ -969,6 +969,20 @@ def update_tech_fact_table(
         Cleaned plant/link DataFrame with fact columns added
     """
     technology_df = pd.read_csv(technologies_dir)
+    # `r_rating` was replaced by two reserve factor columns
+    reserve_factor_columns = ["capacity_reserve_factor", "operational_reserve_factor"]
+    missing_columns = set(reserve_factor_columns) - set(technology_df.columns)
+    if missing_columns:
+        hint = (
+            " Rename `r_rating` to `operational_reserve_factor` and add a "
+            "`capacity_reserve_factor` column (see the release notes)."
+            if "r_rating" in technology_df.columns
+            else ""
+        )
+        raise ValueError(
+            f"{technologies_dir} is missing the columns "
+            f"{', '.join(sorted(missing_columns))}.{hint}"
+        )
     # ramp costs are optional in technologies.csv (default: no ramp costs)
     ramp_cost_columns = ["ramp_up_cost", "ramp_down_cost"]
     technology_df[ramp_cost_columns] = (
