@@ -378,7 +378,7 @@ class InputEditorTests(unittest.TestCase):
             "      2030: 10.0\n"
             "custom_constraints:\n"
             "  DE:\n"
-            "    reserve_margin:\n"
+            "    capacity_reserve:\n"
             "      activate: false\n",
             encoding="utf-8",
         )

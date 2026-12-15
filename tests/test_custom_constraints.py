@@ -8,8 +8,9 @@ import pandas as pd
 import pypsa
 import pytest
 from custom_constraints import (  # from scripts/
+    add_capacity_reserve,
     add_energy_independence_constraint,
-    add_reserve_margin,
+    add_operational_reserve,
     capacity_factor_constraint,
     re_pow_generation_constraint,
     thermal_must_run_constraint,
@@ -367,40 +368,40 @@ def test_thermal_must_run_uses_load_and_plants_of_its_own_country():
     assert n.generators_t.p["coal_YZ"].to_numpy() == pytest.approx(0)
 
 
-# ----------------------------------- RESERVE MARGIN -----------------------------------
+# -------------------------- CAPACITY AND OPERATIONAL RESERVE --------------------------
+def add_gas_turbine(
+    n: pypsa.Network, capacity_reserve_factor: float, operational_reserve_factor: float
+) -> None:
+    """Add an extendable gas turbine that can provide reserve."""
+    n.add(
+        "Generator",
+        "gas_turbine",
+        bus="XY_HVELEC",
+        p_nom_extendable=True,
+        capital_cost=1,
+        type="OCGT",
+        country="XY",
+        capacity_reserve_factor=capacity_reserve_factor,
+        operational_reserve_factor=operational_reserve_factor,
+    )
+
+
 @pytest.mark.parametrize("missing_component", ["Generator", "StorageUnit", "Link"])
-@pytest.mark.parametrize("method", ["static", "dynamic"])
-def test_reserve_margin_with_a_missing_component_type(method, missing_component):
-    """The reserve margin also works when one component type is missing.
+@pytest.mark.parametrize("reserve", ["capacity_reserve", "operational_reserve"])
+def test_reserve_with_a_missing_component_type(reserve, missing_component):
+    """Both capacity and operational reserves work when one component type is missing.
 
     - The network has one reserve asset of each type, unless it is the missing one:
       an extendable gas turbine (Generator), an existing 5 MW battery (StorageUnit)
-      and an extendable gas plant (Link). All count fully (`r_rating` = 1).
+      and an extendable gas plant (Link). All count fully (factor 1).
     - The load is 10 MW, so with a 50% reserve, 15 MW must count as reserve.
     - So the model builds 15 MW of reserve capacity, although 10 MW would be enough
       for the load.
     """
-    n = pypsa.Network(snapshots=range(4))
-    n.add("Bus", "XY_HVELEC")
-    n.add(
-        "Load",
-        "load",
-        bus="XY_HVELEC",
-        p_set=10.0,
-        carrier="Electricity",
-        country="XY",
-    )
+    n = base_network()
+    n.remove("Generator", "coal")  # only the reserve assets below
     if missing_component != "Generator":
-        n.add(
-            "Generator",
-            "gas_turbine",
-            bus="XY_HVELEC",
-            p_nom_extendable=True,
-            capital_cost=1,
-            type="OCGT",
-            country="XY",
-            r_rating=1.0,
-        )
+        add_gas_turbine(n, capacity_reserve_factor=1.0, operational_reserve_factor=1.0)
     if missing_component != "StorageUnit":
         n.add(
             "StorageUnit",
@@ -411,7 +412,8 @@ def test_reserve_margin_with_a_missing_component_type(method, missing_component)
             state_of_charge_initial=500,  # full, so it can always provide reserve
             carrier="Electricity",
             country="XY",
-            r_rating=1.0,
+            capacity_reserve_factor=1.0,
+            operational_reserve_factor=1.0,
         )
     if missing_component != "Link":
         n.add("Bus", "XY_GAS")
@@ -425,14 +427,136 @@ def test_reserve_margin_with_a_missing_component_type(method, missing_component)
             capital_cost=1,
             type="CCGT",
             country="XY",
-            r_rating=1.0,
+            capacity_reserve_factor=1.0,
+            operational_reserve_factor=1.0,
         )
 
     n.optimize.create_model()
-    add_reserve_margin(n, EP_LOAD=0.5, EP_VRE=0, CONT=0, country="XY", method=method)
+    if reserve == "capacity_reserve":
+        add_capacity_reserve(n, epsilon_load=0.5, country="XY")
+    else:
+        add_operational_reserve(
+            n, epsilon_load=0.5, epsilon_vre=0, contingency=0, country="XY"
+        )
     n.optimize.solve_model(solver_name="highs")
 
     reserve_capacity = sum(
         n.static(c).p_nom_opt.sum() for c in ["Generator", "StorageUnit", "Link"]
     )
     assert reserve_capacity == pytest.approx(15)
+
+
+def test_capacity_reserve_uses_capacity_reserve_factor():
+    """The capacity reserve counts only half of the gas turbine (factor 0.5).
+
+    - The load peaks at 10 MW (mean 7 MW), so with a 50% margin, 15 MW must be firm.
+    - Only half of the turbine counts, so it must be 30 MW.
+    - Its operational reserve factor (1) does not matter here.
+    """
+    n = base_network()
+    n.loads_t.p_set["load"] = [4.0, 10.0, 6.0, 8.0]
+    add_gas_turbine(n, capacity_reserve_factor=0.5, operational_reserve_factor=1.0)
+
+    n.optimize.create_model()
+    add_capacity_reserve(n, epsilon_load=0.5, country="XY")
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators.p_nom_opt["gas_turbine"] == pytest.approx(30)
+
+
+def test_operational_reserve_uses_operational_reserve_factor():
+    """The gas turbine must cover its share of the load and keep enough reserve free.
+
+    In every snapshot:
+    1. Reserve needed = 5 MW (50% of the 10 MW load).         -- epsilon_load=0.5
+                      + 1 MW (20% of the 5 MW solar output)   -- epsilon_vre=0.2
+                      + 2 MW (contingency)                    -- contingency=2
+                      = 8 MW
+    2. Only half of the turbine's free capacity counts as reserve
+       (`operational_reserve_factor` = 0.5), so it must keep 16 MW free.
+    3. Solar covers 5 MW of the load, so the turbine produces the other 5 MW.
+    4. Turbine capacity = 5 MW (production) + 16 MW (free) = 21 MW.
+
+    The turbine's `capacity_reserve_factor` is not used by this constraint.
+    """
+    n = base_network()
+    add_gas_turbine(n, capacity_reserve_factor=1.0, operational_reserve_factor=0.5)
+    n.add(
+        "Generator",
+        "solar",
+        bus="XY_HVELEC",
+        p_nom=10,
+        p_max_pu=pd.Series(0.5, n.snapshots),  # 5 MW in every snapshot
+        type="PHOT",
+        country="XY",
+    )
+
+    n.optimize.create_model()
+    add_operational_reserve(
+        n, epsilon_load=0.5, epsilon_vre=0.2, contingency=2, country="XY"
+    )
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators.p_nom_opt["gas_turbine"] == pytest.approx(21)
+
+
+def test_operational_reserve_with_extendable_solar():
+    """New solar saves gas, but also raises the reserve the gas turbine must keep.
+
+    Solar is free and produces 50% of its capacity (p_max_pu=0.5), so 20 MW of solar
+    (10 MW output) cover the whole 10 MW load. The model builds exactly that much:
+    - Why not less solar? The gas turbine must produce the rest, which costs more gas
+      capacity than the extra reserve that more solar would need.
+    - Why not more solar? It is not needed for the load, but still raises the reserve,
+      which costs more gas capacity than the extra solar would save.
+
+    With 20 MW of solar covering the load, the gas turbine only provides reserve:
+    - Reserve needed = 5 MW (50% of the load)                   -- epsilon_load=0.5
+                     + 2 MW (20% of the 10 MW solar output)     -- epsilon_vre=0.2
+                     + 2 MW (contingency)                       -- contingency=2
+                     = 9 MW
+    - Only half of the gas turbine counts as reserve, so it must be 18 MW.
+    """
+    n = base_network()
+    add_gas_turbine(n, capacity_reserve_factor=1.0, operational_reserve_factor=0.5)
+    add_solar(n, capital_cost=0, p_max_pu=pd.Series(0.5, n.snapshots))
+
+    n.optimize.create_model()
+    add_operational_reserve(
+        n, epsilon_load=0.5, epsilon_vre=0.2, contingency=2, country="XY"
+    )
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators.p_nom_opt["solar"] == pytest.approx(20)
+    assert n.generators.p_nom_opt["gas_turbine"] == pytest.approx(18)
+
+
+@pytest.mark.parametrize(
+    ("capacity_reserve_factor", "operational_reserve_factor", "expected_mw"),
+    [
+        (0.5, 1.0, 30),  # capacity reserve binds: 15 MW firm / 0.5
+        (1.0, 0.5, 20),  # operational reserve binds: 10 MW load + 5 MW reserve / 0.5
+    ],
+)
+def test_both_reserves_together(
+    capacity_reserve_factor: float, operational_reserve_factor: float, expected_mw: int
+):
+    """The capacity reserve and the operational reserve are both enforced together.
+
+    With a 50% margin on the 10 MW load, the turbine must be the larger of:
+    - capacity reserve: 15 MW / `capacity_reserve_factor`
+    - operational reserve: 10 MW (it produces the load, cheaper than coal)
+      + 5 MW reserve / `operational_reserve_factor`
+    Each case makes a different constraint bind, so dropping either one fails.
+    """
+    n = base_network()
+    add_gas_turbine(n, capacity_reserve_factor, operational_reserve_factor)
+
+    n.optimize.create_model()
+    add_capacity_reserve(n, epsilon_load=0.5, country="XY")
+    add_operational_reserve(
+        n, epsilon_load=0.5, epsilon_vre=0, contingency=0, country="XY"
+    )
+    n.optimize.solve_model(solver_name="highs")
+
+    assert n.generators.p_nom_opt["gas_turbine"] == pytest.approx(expected_mw)

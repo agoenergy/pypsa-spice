@@ -218,14 +218,20 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
                         "fuels": fuels_list,
                     }
                 ),
-                # ---- Reserve margin constraint ----
-                "reserve_margin": CommentedMap(
+                # ---- Capacity reserve (firm capacity for the peak load) ----
+                "capacity_reserve": CommentedMap(
+                    {
+                        "activate": False,
+                        "epsilon_load": None,
+                    }
+                ),
+                # ---- Operational reserve (spare capacity in every snapshot) ----
+                "operational_reserve": CommentedMap(
                     {
                         "activate": False,
                         "epsilon_load": None,
                         "epsilon_vre": None,
                         "contingency": None,
-                        "method": DoubleQuotedScalarString("static"),
                     }
                 ),
                 # ---- Renewable generation share constraint ----
@@ -292,15 +298,12 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
         add_activate_comments(prod_fuels)
         add_please_fill_here_comments_for_dict(prod_fuels, exception_list=["activate"])
 
-        # Reserve margin comments
-        reserve_margin = custom_constraints_country["reserve_margin"]
-        add_activate_comments(reserve_margin)
-        add_please_fill_here_comments_for_dict(
-            reserve_margin, exception_list=["activate", "method"]
-        )
-        reserve_margin.yaml_add_eol_comment(
-            "static or dynamic. If static, ignore epsilon_vre", "method"
-        )
+        # Reserve comments
+        for reserve in ["capacity_reserve", "operational_reserve"]:
+            add_activate_comments(custom_constraints_country[reserve])
+            add_please_fill_here_comments_for_dict(
+                custom_constraints_country[reserve], exception_list=["activate"]
+            )
 
         # RES generation comments
         add_activate_comments(res_generation)
