@@ -6,7 +6,7 @@
 # run `BUILD_PDF=1 mkdocs build` will update the pypsa-spice-documentation.pdf inside docs folder.
 
 site_name: "PyPSA-SPICE Documentation"
-site_url: https://agora-energiewende.org
+site_url: https://agoenergy.github.io/pypsa-spice/
 repo_url: https://github.com/agoenergy/pypsa-spice
 theme:
   language: en
