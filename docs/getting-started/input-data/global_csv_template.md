@@ -110,4 +110,5 @@ Description of all technical parameters:
 | `ramp_up_cost`            | Cost of increasing power output by 1 MW from one snapshot to the next (currency/MW). Used only if `ramp_costs` is activated in the scenario config                                 |
 | `ramp_down_cost`          | Cost of decreasing power output by 1 MW from one snapshot to the next (currency/MW). Used only if `ramp_costs` is activated in the scenario config                                 |
 | `standing_loss`           | Hourly energy loss from storage                                                                                                                                                    |
-| `r_rating`                | Contribution of reserve rating (if used)                                                                                                                                           |
+| `capacity_reserve_factor`         | Share of the capacity that counts as firm capacity for the peak load (0-1). Used by the `capacity_reserve` constraint                                                       |
+| `operational_reserve_factor`           | Maximum share of the capacity that can be kept free as operating reserve (0-1). Used by the `operational_reserve` constraint                                                       |

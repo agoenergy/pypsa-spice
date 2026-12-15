@@ -22,12 +22,19 @@
 - Fix `solve_network` checking the model status of the global network instead of the solved one, and raise an error when the model is infeasible. ([:material-source-pull:124](https://github.com/agoenergy/pypsa-spice/pull/124) by @nhlong2701)
 
 ### Changed
+- Split the reserve margin into two constraints that can be used together: `capacity_reserve` (previously `method: static`) and `operational_reserve` (previously `method: dynamic`). ([:material-source-pull:163](https://github.com/agoenergy/pypsa-spice/pull/163) by @sasa821)
 - Add ramp-up and ramp-down costs for thermal power units modelled as generators or links, activated per country via the new `ramp_costs` custom constraint. Ramp costs are included in the OPEX output tables and reported separately in `pow_ramp_cost_by_type_yearly`. ([:material-source-pull:124](https://github.com/agoenergy/pypsa-spice/pull/124) by @nhlong2701).
 - Add load dumping generators to all buses (except CO~2~ buses) to avoid infeasibility when must-run generation exceeds the load, and report the buses with load shedding or load dumping in the post-analysis. ([:material-source-pull:126](https://github.com/agoenergy/pypsa-spice/pull/126) by @nhlong2701).
 - Add the PyPSA-SPICE web workspace (beta) in `pypsa-spice-web/`, a React and FastAPI interface to edit model inputs, compare scenario inputs, edit scenario configurations and solver settings, run the Snakemake workflow, and explore results and custom dashboards for a local project. ([:material-source-pull:127](https://github.com/agoenergy/pypsa-spice/pull/127) by @samarthiith and @nhlong2701).
 - Add pytest tests for `build_skeleton`, run in CI. `build_skeleton` can now be called as a function without Snakemake. ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @sasa821)
 - Add the `input_consistency_check` rule, which checks a scenario's input files against `base_config.yaml`. Run it with `snakemake -c1 input_consistency_check`, or from PyPSA-SPICE-Vis and the web workspace. See [Check your input files](../getting-started/input-data/new-model.md#check-your-input-files). ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @nhlong2701)
 ### Notes
+
+- **New reserve constraints and columns:** The `reserve_margin` constraint and the `r_rating` column have been replaced, so existing projects need two changes before their next run:
+    - In `technologies.csv`, rename `r_rating` to `operational_reserve_factor`, and add a `capacity_reserve_factor` column.
+    - In `scenario_config.yaml`, replace `reserve_margin` with `capacity_reserve` (with `epsilon_load`) if you used `method: static`, or with `operational_reserve` (with `epsilon_load`, `epsilon_vre` and `contingency`) if you used `method: dynamic`. Remove `method`.
+
+    Until then, building the networks stops with an error that names the missing columns, and solving stops with an error if `reserve_margin` is still activated. An inactive `reserve_margin` is ignored with a warning. Results of the capacity reserve change because of the new capacity reserve factor. See [Custom constraints](../getting-started/input-data/model-builder-configuration.md#scenario_configyaml-custom-constraints) for details.
 
 - **New ramp cost columns in `technologies.csv`:** We have added the `ramp_up_cost` and `ramp_down_cost` columns (currency/MW) to `technologies.csv`. Existing files without these columns still work, with ramp costs set to 0. To use ramp costs, add the columns to your `technologies.csv`, rebuild the networks, and activate `ramp_costs` in the `custom_constraints` section of `scenario_config.yaml`.
 
