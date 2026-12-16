@@ -148,15 +148,17 @@ custom_constraints:
     production_constraint_fuels: 
       activate: true
       fuels: ["Bio", "Bit", "Gas", "Oil"] # (4)!
-    reserve_margin: # (5)!
+    capacity_reserve: # (5)!
       activate: true
       epsilon_load: 0.1 # (6)!
-      epsilon_vre: 0.1 # (7)!
-      contingency: 1000 # (8)!
-      method: static # (9)!
+    operational_reserve: # (7)!
+      activate: false
+      epsilon_load: 0.1
+      epsilon_vre: 0.1 # (8)!
+      contingency: 1000 # (9)!
     res_generation: # (10)!
       activate: true
-      math_symbol: "<=" # (11)!
+      math_symbol: ">=" # (11)!
       res_generation_share: # (12)!
         2030: 0.25
         2035: 0.35
@@ -176,17 +178,22 @@ custom_constraints:
           2030: 18
         "SubC":
           2025: 40
+    ramp_costs: # (17)!
+      activate: true
+      technologies: ["SubC", "SupC"] # (18)!
   YZ:
     energy_independence:
       activate: false
     production_constraint_fuels:
       activate: true
       fuels: ["Bio", "Bit", "Gas", "Oil"] 
-    reserve_margin:
+    capacity_reserve:
+      activate: false
+    operational_reserve:
       activate: false
     res_generation: 
       activate: true
-      math_symbol: "<="
+      math_symbol: ">="
       res_generation_share:
         2030: 0.1
         2035: 0.2
@@ -197,11 +204,13 @@ custom_constraints:
       activate: false
     capacity_factor_constraint: # (16)!
       activate: true
-      values:
+      value:
         "SubC": 0.6
         "SupC": 0.6
         "HDAM": 0.4
     maximum_power_generation_constraint:
+      activate: false
+    ramp_costs:
       activate: false
 ```
 
@@ -209,20 +218,22 @@ custom_constraints:
 2. Primary energy conversion factor (dimensionless) is used to convert electricity generation to `primary energy` to make renewables comparable to fossil at primary energy level. Different definitions can be used to arrive at the value of these.
 3. **Minimum** energy independence fraction, defined as the ratio of locally produced energy to the total energy consumed (the sum of locally produced and imported energy). For details, see the `Energy independence constraint` section below.
 4. Maximum production limit of certain fuels can be defined here. Maximum values for these fuels are defined in `Power/fuel_supplies.csv`.
-5. The model adds reserve margin constraints based on `reserve_parameters`. See Constraint - Reserve Margin for more information. This constraint does not apply to the base year.
-6. Fraction of load considered as reserve.
-7. Contribution of Variable Renewable Energy (VRE) to the reserve.
-8. Extra contingency in MW. It is under `reserve_margin`. This is usually taken as a the size of largest individual power plants or defined by country specific regulations.
-9. Options: `static` (no VRE) or `dynamic` (includes VRE). See reserve margin definition below.
-10. The model adds a constraint on renewable generation as a fraction of total electricity demand. This constraint does not apply to the base year.
-11. Defines the type of renewable constraint. If set to `<=` it means the fraction of renewable generation from the total electricity demand should be **less than or equal to** the given values or **greater than or equal to** if value set to `=>`
+5. The model makes sure there is enough firm capacity for the peak load: the capacity of all assets, each multiplied by its `capacity_reserve_factor` from `technologies.csv`, must be at least (1 + `epsilon_load`) times the highest load of the year. See the reserve formulations below. This constraint does not apply to the base year, and it can be active together with `operational_reserve`.
+6. Margin above the peak load, e.g. 0.1 for 10%.
+7. The model makes sure there is enough spare capacity in every snapshot: assets keep part of their capacity free as reserve, up to their `operational_reserve_factor` from `technologies.csv`. The reserve must cover `epsilon_load` times the load, plus `epsilon_vre` times the output of the variable renewables, plus `contingency`. This constraint does not apply to the base year.
+8. Share of the variable renewable output (e.g. solar and wind) that must be covered by extra reserve. A higher value increases the reserve needed.
+9. Extra reserve in MW, usually the size of the largest individual power plant or defined by country-specific regulations.
+10. The model adds a constraint on renewable generation as a fraction of total electricity demand. This constraint does not apply to the base year. Which technologies count as renewable, and which share of their generation counts (e.g. half for waste turbines), is defined in `RENEWABLE_SHARES` in `scripts/_helpers.py`.
+11. Defines the type of renewable constraint. Set to `>=` to make the values a **minimum** share of renewable generation in the total electricity demand, or to `<=` to make them a **maximum** share.
 12. Fraction of renewable generation to the total electricity demand for each year.
 13. The model forces combined thermal power plants to have minimum generation level as a fraction of load.
 14. Fraction of thermal generation to the total electricity demand per snapshot providing the baseload.
 15. Maximum allowable total power generation (unit in TWh) of certain technologies in specific years. This is used to as a forced constraint to align generation into a desired value.
 16. Maximum capacity factor of certain technologies can be defined here. This constraint does not apply to the base year.
+17. The model adds ramp-up and ramp-down costs of the selected technologies to the objective function. This applies to technologies modelled as both `Generators` and `Links`. The cost values are defined per technology and carrier in the `ramp_up_cost` and `ramp_down_cost` columns of `technologies.csv`. See Ramp costs below for more information.
+18. Technology types (as in the `technology` column of `technologies.csv`) to which ramp costs apply.
 
-In the following two sub-sections, we provide more information about the definition of energy independence and reserve margin.
+In the following sub-sections, we provide more information about the definition of energy independence, the reserves and ramp costs.
 
 ### Energy independence: mathematical formulation
 
@@ -241,28 +252,80 @@ Where
 | $`\phi`$         | minimum energy independence factor                                                                                                                                                                                         |                                                                                       |
 | $`\alpha_{res}`$ | Primary energy conversion factor used for renewable sources for electricity generation. This value can be 0-1 for renewables, or larger than 1 for other generation sources depending on the energy policy in the country. |                                                                                       |
 
-### Reserve margin: mathematical formulation
+### Capacity reserve: mathematical formulation
 
-The reserve margin constraint in PyPSA-SPICE is modeled similarly to the [GenX](https://genxproject.github.io/GenX.jl/stable/Model_Reference/core/#Operational-Reserves){:target="_blank"} approach.
+The capacity reserve makes sure there is enough firm capacity for the highest load of the year:
 
 ```math
-\sum_g r_{g,t} \ge \epsilon^{load} \cdot \sum_n d_{n,t} + \epsilon^{vres} \cdot \sum_{g \in \mathcal{G}^{VRES}} \bar g_{g,t} \cdot G_g + {contingency} \qquad \forall t
+\sum_{a} c_a \cdot \eta_a \cdot P^{nom}_a \ge (1 + \epsilon^{load}) \cdot \max_{t} \sum_n d_{n,t}
+```
+
+Where
+
+| parameter            | description                                                                   |
+| -------------------- | ----------------------------------------------------------------------------- |
+| $`c_a`$              | Capacity credit of asset `a` (`capacity_reserve_factor` in `technologies.csv`)        |
+| $`\eta_a`$           | Efficiency of asset `a` if it is a link, 1 for generators and storage units    |
+| $`P^{nom}_a`$        | Capacity of asset `a`                                                         |
+| $`\epsilon^{load}`$  | Margin above the peak load                                                    |
+| $`d_{n,t}`$          | Electricity demand at node `n` and time `t`                                   |
+
+### Operational reserve: mathematical formulation
+
+The operational reserve is modeled similarly to the [GenX](https://genxproject.github.io/GenX.jl/stable/Model_Reference/core/#Operational-Reserves){:target="_blank"} approach. In every snapshot, the reserve that assets keep free must cover the requirement:
+
+```math
+\sum_g \rho_g \cdot r_{g,t} \ge \epsilon^{load} \cdot \sum_n d_{n,t} + \epsilon^{vres} \cdot \sum_{g \in \mathcal{G}^{VRES}} \bar g_{g,t} \cdot G_g + {contingency} \qquad \forall t
+```
+
+and each asset can only keep free what it does not use for generation:
+
+```math
+p_{g,t} + r_{g,t} \le \bar g_{g,t} \cdot G_g \qquad \forall g, t
 ```
 
 Where
 
 | parameter              | description                                                                  |
 | ---------------------- | ---------------------------------------------------------------------------- |
-| $`r_{g,t}`$            | Reserve margin of generator `g` at time `t`                                  |
-| $`\epsilon^{load}`$    | Fraction of load considered for reserve                                      |
-| $`d_{n,t}`$            | Demand at node `n` and time `t`                                              |
-| $`\epsilon^{vres}`$    | Fraction of renewable energy for reserve                                     |
-| $`\bar g_{g,t}`$       | Forecasted capacity factor for renewable energy of generator `g` at time `t` |
-| $`G_g`$                | Capacity of generator `g`                                                    |
+| $`r_{g,t}`$            | Reserve kept free by asset `g` at time `t`                                   |
+| $`\rho_g`$             | Reserve share of asset `g` (`operational_reserve_factor` in `technologies.csv`)           |
+| $`p_{g,t}`$            | Generation of asset `g` at time `t`                                          |
+| $`\epsilon^{load}`$    | Share of the load covered by reserve                                         |
+| $`d_{n,t}`$            | Electricity demand at node `n` and time `t`                                  |
+| $`\epsilon^{vres}`$    | Share of the variable renewable output covered by reserve                    |
+| $`\bar g_{g,t}`$       | Available capacity factor of asset `g` at time `t`                           |
+| $`G_g`$                | Capacity of asset `g`                                                        |
 | $`\mathcal{G}^{VRES}`$ | Set of renewable generators in the system                                    |
-| $`contingency`$        | Fixed contingency                                                            |
+| $`contingency`$        | Fixed reserve in MW                                                          |
 
 See [Linopy example](https://github.com/PyPSA/pypsa-eur/blob/7ac983e5b31bcaf3ae667ceec4fc9d5d91c18046/scripts/solve_network.py#L387-L454){:target="_blank"} of the reserve constraint implementation for more details.
+
+### Ramp costs: mathematical formulation
+
+Changes in power output between two consecutive snapshots are split into non-negative ramp-up and ramp-down variables, which are penalised in the objective function:
+
+```math
+r^{up}_{g,t} - r^{down}_{g,t} = P_{g,t} - P_{g,t-1}, \qquad r^{up}_{g,t}, r^{down}_{g,t} \ge 0 \qquad \forall g, \; t = 1, \dots, T-1
+```
+
+```math
+\min \; \dots + \sum_{g} \sum_{t=1}^{T-1} w_t \cdot \left( c^{up}_g \cdot r^{up}_{g,t} + c^{down}_g \cdot r^{down}_{g,t} \right)
+```
+
+Where
+
+| parameter          | description                                                                                                       |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| $`P_{g,t}`$        | Power output of asset `g` at snapshot `t`. For `Links`, this is the output at `bus1` (input power x `efficiency`) |
+| $`r^{up}_{g,t}`$   | Ramp-up of asset `g` at snapshot `t` (MW)                                                                         |
+| $`r^{down}_{g,t}`$ | Ramp-down of asset `g` at snapshot `t` (MW)                                                                       |
+| $`c^{up}_g`$       | Ramp-up cost of asset `g` (currency/MW), `ramp_up_cost` in `technologies.csv`                                     |
+| $`c^{down}_g`$     | Ramp-down cost of asset `g` (currency/MW), `ramp_down_cost` in `technologies.csv`                                 |
+| $`w_t`$            | Objective snapshot weighting of snapshot `t`                                                                      |
+
+!!! Note
+    Ramping is calculated between consecutive modelled snapshots. With a reduced temporal resolution (`nth_hour` or `clustered`), ramps therefore reflect changes between the modelled snapshots rather than hourly ramps.
 
 ## scenario_config.yaml - solver settings
 

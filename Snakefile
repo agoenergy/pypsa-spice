@@ -38,6 +38,13 @@ rule build_skeleton:
         "scripts/build_skeleton.py"
 
 
+rule input_consistency_check:
+    params:
+        config=config,
+    script:
+        "scripts/input_consistency_check.py"
+
+
 rule add_baseyear:
     input:
         fuel_supplies=SDIR + "/power/fuel_supplies.csv",

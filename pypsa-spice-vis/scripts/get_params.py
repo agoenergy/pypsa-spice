@@ -11,6 +11,12 @@ import pandas as pd
 import streamlit as st
 from streamlit_js_eval import streamlit_js_eval
 
+# The repository's data folder, found from this file so the app works from any
+# working directory
+DATA_DIR = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data")
+)
+
 
 class GetParams:
     """Functions that handle retrieval of app-related params."""
@@ -27,7 +33,7 @@ class GetParams:
 
         # data/data_folder_name
         data_folder_path = os.path.join(
-            "data/", self.base_config["path_configs"]["data_folder_name"]
+            DATA_DIR, self.base_config["path_configs"]["data_folder_name"]
         )
         default_project_name = self.base_config["path_configs"]["project_name"]
 

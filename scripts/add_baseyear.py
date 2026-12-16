@@ -92,7 +92,7 @@ class AddBaseNetwork:
                 class_name="Store",
                 name=f"{country}_atmosphere",
                 e_nom_extendable=True,
-                # e_min_pu=-1, # activate to allow negative emission # noqa: E800
+                # e_min_pu=-1, # activate to allow negative emission # noqa: ERA001
                 carrier="CO2",
                 bus=f"{country}_ATMP",
                 country=country,
@@ -114,6 +114,7 @@ class AddBaseNetwork:
             "Geothermal",
             "Gas-imp",
             "ENS",
+            "EXS",
         ]
         missing_carriers_df = pd.DataFrame(missing_carriers, columns=["carrier"])
         missing_carriers_df["emission factor"] = 0
@@ -240,7 +241,12 @@ class AddBaseNetwork:
                 node=indexed_inflow_storage_unit["node"],
                 inv_cost=indexed_inflow_storage_unit["inv_cost"],
                 fom_cost=indexed_inflow_storage_unit["fom_cost"],
-                r_rating=indexed_inflow_storage_unit["r_rating"],
+                capacity_reserve_factor=indexed_inflow_storage_unit[
+                    "capacity_reserve_factor"
+                ],
+                operational_reserve_factor=indexed_inflow_storage_unit[
+                    "operational_reserve_factor"
+                ],
                 cyclic_state_of_charge=True,
                 country=indexed_inflow_storage_unit["country"],
             )
@@ -275,7 +281,10 @@ class AddBaseNetwork:
                 node=indexed_storage_unit["node"],
                 inv_cost=indexed_storage_unit["inv_cost"],
                 fom_cost=indexed_storage_unit["fom_cost"],
-                r_rating=indexed_storage_unit["r_rating"],
+                capacity_reserve_factor=indexed_storage_unit["capacity_reserve_factor"],
+                operational_reserve_factor=indexed_storage_unit[
+                    "operational_reserve_factor"
+                ],
                 cyclic_state_of_charge=True,
                 country=indexed_storage_unit["country"],
             )
@@ -303,7 +312,8 @@ class AddBaseNetwork:
             lifetime=np.inf,
             inv_cost=store_links["inv_cost"].values,
             fom_cost=store_links["fom_cost"].values,
-            r_rating=store_links["r_rating"].values,
+            capacity_reserve_factor=store_links["capacity_reserve_factor"].values,
+            operational_reserve_factor=store_links["operational_reserve_factor"].values,
             country=store_links["country"].values,
         )
 
@@ -431,6 +441,8 @@ class AddBaseNetwork:
                 p_min_pu=clean_gen["p_min_pu"],
                 ramp_limit_up=clean_gen["ramp_limit_up"],
                 ramp_limit_down=clean_gen["ramp_limit_down"],
+                ramp_up_cost=clean_gen["ramp_up_cost"],
+                ramp_down_cost=clean_gen["ramp_down_cost"],
                 efficiency=clean_gen["efficiency"],
                 capital_cost=clean_gen["capital_cost"],
                 marginal_cost=clean_gen["marginal_cost"],
@@ -440,7 +452,8 @@ class AddBaseNetwork:
                 node=clean_gen["node"],
                 inv_cost=clean_gen["inv_cost"],
                 fom_cost=clean_gen["fom_cost"],
-                r_rating=clean_gen["r_rating"],
+                capacity_reserve_factor=clean_gen["capacity_reserve_factor"],
+                operational_reserve_factor=clean_gen["operational_reserve_factor"],
                 country=clean_gen["country"],
             )
 
@@ -491,12 +504,15 @@ class AddBaseNetwork:
             p_min_pu=links_df["p_min_pu"],
             ramp_limit_up=links_df["ramp_limit_up"],
             ramp_limit_down=links_df["ramp_limit_down"],
+            ramp_up_cost=links_df["ramp_up_cost"],
+            ramp_down_cost=links_df["ramp_down_cost"],
             p_nom_extendable=False,
             build_year=self.year,
             lifetime=np.inf,
             inv_cost=links_df["inv_cost"],
             fom_cost=links_df["fom_cost"],
-            r_rating=links_df["r_rating"],
+            capacity_reserve_factor=links_df["capacity_reserve_factor"],
+            operational_reserve_factor=links_df["operational_reserve_factor"],
             country=links_df["country"],
         )
 
@@ -591,18 +607,42 @@ class AddBaseNetwork:
         )
 
     def add_load_shedding(self):
-        """Add load shedding to the network to ensure successful optimisation."""
+        """Add load shedding and load dumping to ensure successful optimisation.
+
+        Load shedding generators supply demand that cannot be met. Load dumping
+        generators (sign = -1) absorb excess generation that cannot be consumed,
+        exported or stored, e.g. must-run generation above the load of a bus. Both
+        have a high penalty cost so that they are only used as a last resort. Load
+        dumping is not added to CO2 buses to avoid removing emissions from the
+        CO2 accounting.
+        """
+        buses = self.network.buses.index
         self.network.add(
             class_name="Generator",
-            name=[f"LOSTLOAD - {x}" for x in self.network.buses.index],
-            bus=self.network.buses.index,
-            country=[x.split("_")[0] for x in self.network.buses.index],
+            name=[f"LOSTLOAD - {x}" for x in buses],
+            bus=buses,
+            country=[x.split("_")[0] for x in buses],
             carrier="ENS",
-            # sign=1e-3,  # Adjust sign to measure p or p_nom in kW or MW  # noqa: E800
+            # sign=1e-3,  # Adjust sign to measure p or p_nom in kW or MW  # noqa: ERA001
             marginal_cost=1e5,  # Eur/MWh
             # intersect between macroeconomic and survey-based willingness to pay
             # http://journal.frontiersin.org/article/10.3389/fenrg.2015.00055/full
             type="LSLO",
+            p_nom=1e9,  # MW
+        )
+        # Filter out CO2 buses to avoid removing emissions from the CO2 accounting.
+        dump_buses = buses[
+            ~self.network.buses.carrier.isin(["CO2", "Co2stor"]).to_numpy()
+        ]
+        self.network.add(
+            class_name="Generator",
+            name=[f"DUMPLOAD - {x}" for x in dump_buses],
+            bus=dump_buses,
+            country=[x.split("_")[0] for x in dump_buses],
+            carrier="EXS",  # Excess energy
+            sign=-1,  # absorbs power from the bus while p stays positive
+            marginal_cost=1e5,  # Eur/MWh, penalty for dumping excess generation
+            type="LDMP",  # Load dumping
             p_nom=1e9,  # MW
         )
 
@@ -644,7 +684,9 @@ class AddBaseNetwork:
         """
         if (method).lower() == "clustered":
             solve_name = (self.scenario_configs["solving"]["solver"]["name"]).lower()
-            num_days = self.scenario_configs["resolution"]["number_of_days"]
+            num_days = self.scenario_configs["scenario_configs"]["resolution"][
+                "number_of_days"
+            ]
             period_length = 24
             # Get all time-dependent data
             dfs = [
@@ -693,19 +735,19 @@ class AddBaseNetwork:
             map_snapshots_to_periods["RepresentativeDay"] = map_snapshots_to_periods[
                 "PeriodNum"
             ].map(last_hour.set_index(["PeriodNum"])["day_of_year"].to_dict())
-            map_snapshots_to_periods[
-                "last_hour_RepresentativeDay"
-            ] = map_snapshots_to_periods["PeriodNum"].map(
-                last_hour.reset_index()
-                .set_index(["PeriodNum"])["day_of_year"]
-                .to_dict()
+            map_snapshots_to_periods["last_hour_RepresentativeDay"] = (
+                map_snapshots_to_periods["PeriodNum"].map(
+                    last_hour.reset_index()
+                    .set_index(["PeriodNum"])["day_of_year"]
+                    .to_dict()
+                )
             )
-            map_snapshots_to_periods[
-                "first_hour_RepresentativeDay"
-            ] = map_snapshots_to_periods["PeriodNum"].map(
-                first_hour.reset_index()
-                .set_index(["PeriodNum"])["day_of_year"]
-                .to_dict()
+            map_snapshots_to_periods["first_hour_RepresentativeDay"] = (
+                map_snapshots_to_periods["PeriodNum"].map(
+                    first_hour.reset_index()
+                    .set_index(["PeriodNum"])["day_of_year"]
+                    .to_dict()
+                )
             )
 
             snapshot_weightings = self.network.snapshot_weightings.mul(
@@ -774,9 +816,9 @@ class AddBaseNetwork:
                 ].index
                 # marginal_cost of Links (CURRENCY/MWh_th) = co2 price (CURRENCY/tCO2) *
                 # emission factors (tCO2/MWh_th)
-                self.network.links.loc[
-                    emit_links, "marginal_cost"
-                ] += self.network.links.loc[emit_links, "efficiency2"].mul(co2price)
+                self.network.links.loc[emit_links, "marginal_cost"] += (
+                    self.network.links.loc[emit_links, "efficiency2"].mul(co2price)
+                )
 
 
 if __name__ == "__main__":
@@ -843,7 +885,7 @@ if __name__ == "__main__":
         c.add_ev_storage()
         print("Finish adding transport sector for base year")
     c.add_load_shedding()
-    # c.add_noisy_cost() # noqa: E800
+    # c.add_noisy_cost() # noqa: ERA001
     c.remove_abundant_components()
     c.add_temporal_aggregation(
         method=(scenario_configs["scenario_configs"]["resolution"]["method"])

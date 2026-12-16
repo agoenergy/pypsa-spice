@@ -190,6 +190,8 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
         # 3) Setting custom constraints block (per country)
         fuels_list = CommentedSeq([])
         fuels_list.fa.set_flow_style()
+        ramp_technologies_list = CommentedSeq([])
+        ramp_technologies_list.fa.set_flow_style()
 
         custom_constraints_country = CommentedMap(
             {
@@ -216,21 +218,27 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
                         "fuels": fuels_list,
                     }
                 ),
-                # ---- Reserve margin constraint ----
-                "reserve_margin": CommentedMap(
+                # ---- Capacity reserve (firm capacity for the peak load) ----
+                "capacity_reserve": CommentedMap(
+                    {
+                        "activate": False,
+                        "epsilon_load": None,
+                    }
+                ),
+                # ---- Operational reserve (spare capacity in every snapshot) ----
+                "operational_reserve": CommentedMap(
                     {
                         "activate": False,
                         "epsilon_load": None,
                         "epsilon_vre": None,
                         "contingency": None,
-                        "method": DoubleQuotedScalarString("static"),
                     }
                 ),
                 # ---- Renewable generation share constraint ----
                 "res_generation": CommentedMap(
                     {
                         "activate": False,
-                        "math_symbol": DoubleQuotedScalarString("<="),
+                        "math_symbol": DoubleQuotedScalarString(">="),
                         "res_generation_share": CommentedMap({}),
                     }
                 ),
@@ -253,6 +261,13 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
                     {
                         "activate": False,
                         "value": CommentedMap({}),
+                    }
+                ),
+                # ---- Ramp costs ----
+                "ramp_costs": CommentedMap(
+                    {
+                        "activate": False,
+                        "technologies": ramp_technologies_list,
                     }
                 ),
             }
@@ -283,15 +298,12 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
         add_activate_comments(prod_fuels)
         add_please_fill_here_comments_for_dict(prod_fuels, exception_list=["activate"])
 
-        # Reserve margin comments
-        reserve_margin = custom_constraints_country["reserve_margin"]
-        add_activate_comments(reserve_margin)
-        add_please_fill_here_comments_for_dict(
-            reserve_margin, exception_list=["activate", "method"]
-        )
-        reserve_margin.yaml_add_eol_comment(
-            "static or dynamic. If static, ignore epsilon_vre", "method"
-        )
+        # Reserve comments
+        for reserve in ["capacity_reserve", "operational_reserve"]:
+            add_activate_comments(custom_constraints_country[reserve])
+            add_please_fill_here_comments_for_dict(
+                custom_constraints_country[reserve], exception_list=["activate"]
+            )
 
         # RES generation comments
         add_activate_comments(res_generation)
@@ -316,18 +328,30 @@ def add_country_specific_parameters(input_scenario_data: YAML, config_dict: dict
             after="maximum power generation per techology, country and year (TWh)",
         )
 
+        # Ramp costs comments
+        ramp_costs = custom_constraints_country["ramp_costs"]
+        add_activate_comments(ramp_costs)
+        add_please_fill_here_comments_for_dict(ramp_costs, exception_list=["activate"])
+        custom_constraints_country.yaml_set_comment_before_after_key(
+            "ramp_costs",
+            after="ramp up/down costs (currency/MW) are defined in technologies.csv",
+        )
 
-def build_scenario_config_file(configurations: dict):
+
+def build_scenario_config_file(configurations: dict, data_root: str = "data"):
     """Combine all the functions of building scenario configuration file.
 
     Parameters
     ----------
     configurations :
         configurations from the snakemake workflow
+    data_root : str
+        Folder that contains the data sub-folders, by default "data".
     """
-    # Skeleton porject folder path
+    # Skeleton project folder path
     project_folder_path = (
-        "data/"
+        data_root
+        + "/"
         + configurations["path_configs"]["data_folder_name"]
         + "/"
         + configurations["path_configs"]["project_name"]
@@ -376,14 +400,14 @@ def build_scenario_config_file(configurations: dict):
     )
 
     # Add comments before or after keys
-    SNAPSHOTS_COMMENT_TEXT = 'shall be should be "12-31" if base year is a leap year'
+    snapshots_comment_text = 'shall be should be "12-31" if base year is a leap year'
     scenario_data["scenario_configs"]["snapshots"].yaml_add_eol_comment(
-        SNAPSHOTS_COMMENT_TEXT, "end"
+        snapshots_comment_text, "end"
     )
     scenario_data["scenario_configs"].yaml_set_comment_before_after_key(
         "interest", after="interest rate in decimals (e.g. 0.05 represents 5%)"
     )
-    CO2_MANAGEMENT_COMMENT_TEXT = (
+    co2_management_comment_text = (
         "please indicate country/region specific CO2 management options\n"
         'options: ["co2_cap", "co2_price"]\n'
         '"co2_cap" is a cap on the total CO2 emissions in the system. '
@@ -392,13 +416,13 @@ def build_scenario_config_file(configurations: dict):
         "Values are in currency/tonne of CO2."
     )
     scenario_data.yaml_set_comment_before_after_key(
-        "co2_management", after=CO2_MANAGEMENT_COMMENT_TEXT
+        "co2_management", after=co2_management_comment_text
     )
-    CUSTOM_CONSTRAINTS_COMMENT_TEXT = (
+    custom_constraints_comment_text = (
         "please indicate country/region and their specific custom constraints"
     )
     scenario_data.yaml_set_comment_before_after_key(
-        "custom_constraints", after=CUSTOM_CONSTRAINTS_COMMENT_TEXT
+        "custom_constraints", after=custom_constraints_comment_text
     )
 
     add_country_specific_parameters(scenario_data, configurations)

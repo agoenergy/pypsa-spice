@@ -12,7 +12,6 @@ import urllib
 from itertools import cycle
 from os import PathLike
 from pathlib import Path
-from typing import Union
 
 import numpy as np
 import pandas as pd
@@ -31,7 +30,28 @@ from snakemake.settings.types import (
     WorkflowSettings,
 )
 
-FilePath = Union[str, PathLike[str]]
+FilePath = str | PathLike[str]
+
+# Share of the electricity generation of each technology type that counts as
+# renewable, e.g. in the `res_generation` constraint and in the renewable share of
+# the output tables. Types that are not listed count as not renewable (share 0).
+# Storage (e.g. BATS, HPHS) and hydrogen turbines (OCHT, fed by electrolysers) are not
+# listed, because they only shift electricity that was already counted when generated.
+RENEWABLE_SHARES = {
+    "BIOT": 1.0,  # biomass power plant
+    "CHP": 1.0,  # biomass CHP plant
+    "CSP": 1.0,  # concentrated solar power
+    "FLOT": 1.0,  # floating solar PV
+    "GEOT": 1.0,  # geothermal
+    "GEOX": 1.0,  # geothermal (other)
+    "HDAM": 1.0,  # hydro dam
+    "HROR": 1.0,  # hydro run-of-river
+    "PHOT": 1.0,  # solar PV
+    "RTPV": 1.0,  # rooftop PV
+    "WTON": 1.0,  # onshore wind
+    "WTOF": 1.0,  # offshore wind
+    "WSTT": 0.5,  # waste turbine: about half of municipal waste is biogenic
+}
 
 agora_style = {
     "line_width": 2,
@@ -96,6 +116,7 @@ ag_cp = {
     "WSTT": "#0BDA51",
     "WST": "#0BDA51",
     "LSLO": "#0BDA51",
+    "LDMP": "#0BDA51",
     "NUCL": "#5F605C",
     "SWHT": "#FFD744",
     "fossils": "#9ABBCA",
@@ -536,7 +557,7 @@ def get_time_series_demands(
             ]
         result = result.iloc[:, 2:].astype(float) * float(row["total_load__mwh"])
         if result.empty:
-            print(f'{row["profile_type"]} is not in profile database')
+            print(f"{row['profile_type']} is not in profile database")
         result["bus"] = row["bus"]
         result["node"] = row["node"]
         result["carrier"] = row["carrier"]
@@ -948,6 +969,25 @@ def update_tech_fact_table(
         Cleaned plant/link DataFrame with fact columns added
     """
     technology_df = pd.read_csv(technologies_dir)
+    # `r_rating` was replaced by two reserve factor columns
+    reserve_factor_columns = ["capacity_reserve_factor", "operational_reserve_factor"]
+    missing_columns = set(reserve_factor_columns) - set(technology_df.columns)
+    if missing_columns:
+        hint = (
+            " Rename `r_rating` to `operational_reserve_factor` and add a "
+            "`capacity_reserve_factor` column (see the release notes)."
+            if "r_rating" in technology_df.columns
+            else ""
+        )
+        raise ValueError(
+            f"{technologies_dir} is missing the columns "
+            f"{', '.join(sorted(missing_columns))}.{hint}"
+        )
+    # ramp costs are optional in technologies.csv (default: no ramp costs)
+    ramp_cost_columns = ["ramp_up_cost", "ramp_down_cost"]
+    technology_df[ramp_cost_columns] = (
+        technology_df.reindex(columns=ramp_cost_columns).astype(float).fillna(0)
+    )
     tech_costs = pd.read_csv(tech_costs_dir, index_col=["powerplant_type", "country"])
     # filter tech cost table to only corresponding model year
     tech_costs = tech_costs[tech_costs.year == year]
@@ -962,7 +1002,7 @@ def update_tech_fact_table(
             & (technology_df["country"].isin([row["country"]]))
         ].loc[:, "class":]
         if result.empty:
-            print(f'{row["type"]} is not in technology database')
+            print(f"{row['type']} is not in technology database")
         for column in row.keys():
             result[column] = row[column]
 
@@ -981,7 +1021,7 @@ def update_tech_fact_table(
         try:
             interest = interest_dict[row["country"]]
         except KeyError:
-            raise KeyError(f'No specific interest rate for {row["country"]} in config.')
+            raise KeyError(f"No specific interest rate for {row['country']} in config.")
         # Processing cost fact columns
         result["capital_cost"] = get_capital_cost(
             plant_type=(row["type"], row["country"]),
@@ -1086,7 +1126,7 @@ def update_storage_costs(
         try:
             interest = interest_dict[row["country"]]
         except KeyError:
-            raise KeyError(f'No specific interest rate for {row["country"]} in config.')
+            raise KeyError(f"No specific interest rate for {row['country']} in config.")
         # Processing cost fact columns
         result["capital_cost"] = get_capital_cost(
             plant_type=(row["type"], row["country"]),
@@ -1166,14 +1206,14 @@ def update_ev_char_parameters(
             & (ev_param_df["country"].isin([row["country"]]))
         ].loc[:, "class":]
         if result.empty:
-            print(f'{row["type"]} is not in technology database')
+            print(f"{row['type']} is not in technology database")
         for column in row.keys():
             result[column] = row[column]
         # Retrieve interest rate for given country
         try:
             interest = interest_dict[row["country"]]
         except KeyError:
-            raise KeyError(f'No specific interest rate for {row["country"]} in config.')
+            raise KeyError(f"No specific interest rate for {row['country']} in config.")
         # processing costs for chargers
         result["capital_cost"] = get_capital_cost(
             plant_type=(row["type"], row["country"]),
@@ -1262,7 +1302,7 @@ def update_ev_store_parameters(
             )
         ].loc[:, "class":]
         if result.empty:
-            print(f'{row["type"]} is not in ev parameter database')
+            print(f"{row['type']} is not in ev parameter database")
         for column in row.keys():
             result[column] = row[column]
         result = result.dropna(axis=1)
@@ -1586,6 +1626,10 @@ def type_to_bus_mapping(x: str) -> str:
 def generation_type_mapping(x: str) -> str:
     """Match pypsa type to either renewable or fossil category.
 
+    For partly renewable types like waste turbine (see `RENEWABLE_SHARES`), this is
+    the category of the part that is NOT renewable, because the renewable part is
+    already accounted for in the renewable category.
+
     Parameters
     ----------
     x : str
@@ -1596,21 +1640,7 @@ def generation_type_mapping(x: str) -> str:
     str
         "renewables"/"fossils"/"not defined"
     """
-    if x in [
-        "BIOT",
-        "GEOT",
-        "HROR",
-        "PHOT",
-        "CSP",
-        "RTPV",
-        "FLOT",
-        "WTON",
-        "WTOF",
-        "HDAM",
-        "WSTT",
-        "OCHT",
-        "HPHS",
-    ]:
+    if RENEWABLE_SHARES.get(x, 0) == 1:
         return "renewables"
     if x in [
         "CCGT",
@@ -1621,6 +1651,7 @@ def generation_type_mapping(x: str) -> str:
         "NUCL",
         "SupC_RETRO",
         "SubC_RETRO",
+        "WSTT",  # the part of waste that is not biogenic
     ]:
         return "fossils"
 

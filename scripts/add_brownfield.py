@@ -19,6 +19,8 @@ The script is designed to be run as part of a Snakemake workflow and supports
 sector-specific asset addition for power, industry, and transport sectors.
 """
 
+# pylint: disable=possibly-used-before-assignment  # `snakemake` is set by Snakemake
+
 import logging
 from typing import Any
 
@@ -109,9 +111,9 @@ def add_brownfield(
                     emit_links, "marginal_cost"
                 ] - c.static.loc[emit_links, "efficiency2"].mul(co2_price_previous)
 
-        # remove assets whose build_year + lifetime < year
+        # remove assets whose build_year + lifetime <= year
         assets_phased_out = c.static.index[
-            c.static.build_year + c.static.lifetime < year
+            c.static.build_year + c.static.lifetime <= year
         ]
 
         n.remove(c.name, assets_phased_out)
@@ -269,7 +271,7 @@ def get_previous_year_red_hours(n: pypsa.Network) -> tuple[list, pd.DataFrame]:
     previous_year = int(n.snapshots.year.unique()[0])
     year_hours = pd.date_range(
         start=f"{previous_year}-01-01",
-        end=f"{previous_year+1}-01-01",
+        end=f"{previous_year + 1}-01-01",
         freq="h",
         inclusive="left",
     )
@@ -296,7 +298,7 @@ def update_brownfield_snapshots(
     """
     year_hours = pd.date_range(
         start=f"{year}-01-01",
-        end=f"{year+1}-01-01",
+        end=f"{year + 1}-01-01",
         freq="h",
         inclusive="left",
     )
@@ -497,7 +499,12 @@ class AddFutureAssets:
                 node=indexed_inflow_storage_unit["node"],
                 inv_cost=indexed_inflow_storage_unit["inv_cost"],
                 fom_cost=indexed_inflow_storage_unit["fom_cost"],
-                r_rating=indexed_inflow_storage_unit["r_rating"],
+                capacity_reserve_factor=indexed_inflow_storage_unit[
+                    "capacity_reserve_factor"
+                ],
+                operational_reserve_factor=indexed_inflow_storage_unit[
+                    "operational_reserve_factor"
+                ],
                 cyclic_state_of_charge=True,
                 country=indexed_inflow_storage_unit["country"],
             )
@@ -536,7 +543,10 @@ class AddFutureAssets:
                 node=indexed_storage_unit["node"],
                 inv_cost=indexed_storage_unit["inv_cost"],
                 fom_cost=indexed_storage_unit["fom_cost"],
-                r_rating=indexed_storage_unit["r_rating"],
+                capacity_reserve_factor=indexed_storage_unit["capacity_reserve_factor"],
+                operational_reserve_factor=indexed_storage_unit[
+                    "operational_reserve_factor"
+                ],
                 cyclic_state_of_charge=True,
                 country=indexed_storage_unit["country"],
             )
@@ -567,7 +577,8 @@ class AddFutureAssets:
             lifetime=store_links["lifetime"].values,
             inv_cost=store_links["inv_cost"].values,
             fom_cost=store_links["fom_cost"].values,
-            r_rating=store_links["r_rating"].values,
+            capacity_reserve_factor=store_links["capacity_reserve_factor"].values,
+            operational_reserve_factor=store_links["operational_reserve_factor"].values,
             country=store_links["country"].values,
         )
 
@@ -730,6 +741,8 @@ class AddFutureAssets:
                 p_min_pu=clean_gen["p_min_pu"],
                 ramp_limit_up=clean_gen["ramp_limit_up"],
                 ramp_limit_down=clean_gen["ramp_limit_down"],
+                ramp_up_cost=clean_gen["ramp_up_cost"],
+                ramp_down_cost=clean_gen["ramp_down_cost"],
                 efficiency=clean_gen["efficiency"],
                 capital_cost=clean_gen["capital_cost"],
                 marginal_cost=clean_gen["marginal_cost"],
@@ -739,7 +752,8 @@ class AddFutureAssets:
                 node=clean_gen["node"],
                 inv_cost=clean_gen["inv_cost"],
                 fom_cost=clean_gen["fom_cost"],
-                r_rating=clean_gen["r_rating"],
+                capacity_reserve_factor=clean_gen["capacity_reserve_factor"],
+                operational_reserve_factor=clean_gen["operational_reserve_factor"],
                 country=clean_gen["country"],
             )
 
@@ -811,12 +825,15 @@ class AddFutureAssets:
             p_nom_min=links_df["p_nom_min"],
             ramp_limit_up=links_df["ramp_limit_up"],
             ramp_limit_down=links_df["ramp_limit_down"],
+            ramp_up_cost=links_df["ramp_up_cost"],
+            ramp_down_cost=links_df["ramp_down_cost"],
             p_nom_extendable=True,
             build_year=self.year,
             lifetime=links_df["lifetime"],
             inv_cost=links_df["inv_cost"],
             fom_cost=links_df["fom_cost"],
-            r_rating=links_df["r_rating"],
+            capacity_reserve_factor=links_df["capacity_reserve_factor"],
+            operational_reserve_factor=links_df["operational_reserve_factor"],
             country=links_df["country"],
         )
 
@@ -933,9 +950,9 @@ class AddFutureAssets:
                 ].index
                 # Marginal cost of Links (CURRENCY/MWh_th):
                 # CO2 price (CURRENCY/t_CO2) * emission factor (t_CO2/MWh_th)
-                self.network.links.loc[
-                    emit_links, "marginal_cost"
-                ] += self.network.links.loc[emit_links, "efficiency2"].mul(co2price)
+                self.network.links.loc[emit_links, "marginal_cost"] += (
+                    self.network.links.loc[emit_links, "efficiency2"].mul(co2price)
+                )
 
     # ========================== A̶D̶D̶I̶N̶G̶ ̶S̶P̶I̶C̶E̶ =========================
 

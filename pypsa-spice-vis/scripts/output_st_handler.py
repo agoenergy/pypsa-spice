@@ -726,9 +726,9 @@ def render_scenario_comparison_chart_n_table(
                 colour_mapping_diff,
                 key=(
                     "plotly_chart_diff_"
-                    f"{graph_config['download_id'].format(
-                        st.session_state.output_sce1
-                    )}"
+                    f"{
+                        graph_config['download_id'].format(st.session_state.output_sce1)
+                    }"
                 ),
             )
 
@@ -787,9 +787,7 @@ def generate_diff_arrows(data: pd.DataFrame) -> pd.DataFrame:
             intensity = min(abs(pct_change), 1.0) * 0.8 + 0.2
 
             if pct_change > 0:
-                styled.iloc[
-                    idx, col
-                ] = f"""
+                styled.iloc[idx, col] = f"""
                     background-color: rgba(100, 100, 100, 0.15);
                     position: relative;
                     padding-right: 20px;
@@ -803,9 +801,7 @@ def generate_diff_arrows(data: pd.DataFrame) -> pd.DataFrame:
                     background-repeat: no-repeat;
                 """  # noqa: E501
             elif pct_change < 0:
-                styled.iloc[
-                    idx, col
-                ] = f"""
+                styled.iloc[idx, col] = f"""
                     background-color: rgba(100, 100, 100, 0.15);
                     position: relative;
                     padding-right: 20px;

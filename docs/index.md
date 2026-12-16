@@ -8,21 +8,41 @@ SPDX-License-Identifier: GPL-2.0-or-later
 
 <!-- badges-begin -->
 [![License][license badge]][license]{:target="_blank"}
+[![Release][Release badge]][Release]{:target="_blank"}
 [![PyPSA version][PyPSA version badge]][PyPSA version]{:target="_blank"}
+[![Python version][Python version badge]][Python version]{:target="_blank"}
 [![Snakemake][Snakemake badge]][Snakemake]{:target="_blank"}
+[![Pixi][Pixi badge]][Pixi]{:target="_blank"}
 [![Code style][Code style badge]][Code style]{:target="_blank"}
+[![Lint][Lint badge]][Lint]{:target="_blank"}
+[![Pylint][Pylint badge]][Pylint]{:target="_blank"}
 
-[license badge]: https://eddelbuettel.github.io/badges/GPL2+.svg
+[license badge]: https://img.shields.io/badge/license-GPL--2.0--or--later-blue?logo=gnu&logoColor=white
 [license]: https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html
 
-[PyPSA version badge]: https://img.shields.io/pypi/v/pypsa?label=pypsa
+[Release badge]: https://img.shields.io/github/v/release/agoenergy/pypsa-spice?logo=github
+[Release]: https://github.com/agoenergy/pypsa-spice/releases
+
+[PyPSA version badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies.pypsa&label=pypsa
 [PyPSA version]: https://pypi.org/project/pypsa/
 
-[Snakemake badge]: https://img.shields.io/badge/snakemake-minimal==8.10.8-brightgreen.svg?style=flat
+[Python version badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies.python&label=python&logo=python&logoColor=white
+[Python version]: https://www.python.org/
+
+[Snakemake badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pixi.toml&query=%24.dependencies%5B%27snakemake-minimal%27%5D&label=snakemake&color=brightgreen
 [Snakemake]: https://snakemake.readthedocs.io
 
-[Code style badge]: https://img.shields.io/badge/code%20style-black-000000.svg
-[Code style]: https://github.com/ambv/black
+[Pixi badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/prefix-dev/pixi/main/assets/badge/v0.json
+[Pixi]: https://pixi.sh
+
+[Code style badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json
+[Code style]: https://github.com/astral-sh/ruff
+
+[Lint badge]: https://img.shields.io/github/actions/workflow/status/agoenergy/pypsa-spice/pre-commit.yml?branch=develop&label=lint&logo=githubactions&logoColor=white
+[Lint]: https://github.com/agoenergy/pypsa-spice/actions/workflows/pre-commit.yml
+
+[Pylint badge]: https://img.shields.io/badge/dynamic/toml?url=https://raw.githubusercontent.com/agoenergy/pypsa-spice/develop/pyproject.toml&query=%24.tool.pylint.main%5B%27fail-under%27%5D&label=pylint&prefix=%E2%89%A5%20&color=brightgreen&logo=python&logoColor=white
+[Pylint]: https://pylint.readthedocs.io
 
 <!-- badges-end -->
 

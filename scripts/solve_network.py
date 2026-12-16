@@ -21,9 +21,11 @@ import pandas as pd
 import pypsa
 from _helpers import configure_logging, load_scenario_config
 from custom_constraints import (
+    add_capacity_reserve,
     add_energy_independence_constraint,
     add_maximum_power_generation_constraint,
-    add_reserve_margin,
+    add_operational_reserve,
+    add_ramp_costs,
     add_storage_constraints,
     capacity_factor_constraint,
     co2_cap_constraint,
@@ -39,8 +41,34 @@ logging.getLogger("pypsa.networks").setLevel(logging.ERROR)
 logger = logging.getLogger(__name__)
 
 
+def check_reserve_params(constraint: str, params: dict, keys: list[str]) -> None:
+    """Raise an error if an activated reserve constraint has non-numeric parameters.
+
+    Parameters
+    ----------
+    constraint : str
+        name of the constraint in the scenario config, e.g. "capacity_reserve".
+    params : dict
+        settings of the constraint from the scenario config.
+    keys : list[str]
+        parameters that must be numbers, e.g. ["epsilon_load"].
+    """
+    missing = [
+        key
+        for key in keys
+        if isinstance(params.get(key), bool)
+        or not isinstance(params.get(key), (int, float))
+    ]
+    if missing:
+        raise ValueError(
+            f"`{constraint}` is activated but these parameters are not numbers: "
+            f"{', '.join(missing)}. Set them in `custom_constraints` of "
+            "scenario_config.yaml."
+        )
+
+
 def extra_functionality_linopt(
-    network: pypsa.Network, snapshots: pd.Series, scenario_configs: dict
+    network: pypsa.Network, _snapshots: pd.Series, scenario_configs: dict
 ):
     """Add all custom constraints to the network before solving.
 
@@ -48,8 +76,8 @@ def extra_functionality_linopt(
     ----------
     network : pypsa.Network
         PyPSA network object containing all components and functions.
-    snapshots (pd.Series):
-        hours being optimised in the model.
+    _snapshots : pd.Series
+        hours being optimised in the model (unused, required by PyPSA).
     scenario_configs : dict
         Configuration dictionary containing scenario settings.
     """
@@ -59,7 +87,6 @@ def extra_functionality_linopt(
     config = snakemake.config
     year = int(snakemake.wildcards.years)
     base_year = config["base_configs"]["years"][0]
-    country = config
     for country in config["base_configs"]["regions"].keys():
         country_emission_settings = scenario_configs["co2_management"][country]
         if country_emission_settings.get("option") == "co2_cap":
@@ -137,24 +164,55 @@ def extra_functionality_linopt(
             )
             constraint_added = True
 
-        # Reserve margin constraint
-        if "reserve_margin" in country_constraints and country_constraints[
-            "reserve_margin"
-        ].get("activate", False):
+        # `reserve_margin` was split into `capacity_reserve` and `operational_reserve`
+        if (country_constraints.get("reserve_margin") or {}).get("activate", False):
+            raise ValueError(
+                f"`reserve_margin` in custom_constraints of {country} is no longer "
+                "supported. Replace it with `capacity_reserve` (was `method: static`) "
+                "or `operational_reserve` (was `method: dynamic`). See the release "
+                "notes for details."
+            )
+        if "reserve_margin" in country_constraints:
+            logger.warning(
+                "`reserve_margin` in custom_constraints of %s is no longer used and "
+                "is ignored. Remove it from scenario_config.yaml.",
+                country,
+            )
+
+        # Capacity reserve: enough firm capacity for the peak load
+        if country_constraints.get("capacity_reserve", {}).get("activate", False):
             if year > base_year:
-                reserve_params = country_constraints["reserve_margin"]
-                add_reserve_margin(
+                params = country_constraints["capacity_reserve"]
+                check_reserve_params("capacity_reserve", params, ["epsilon_load"])
+                add_capacity_reserve(
+                    network, epsilon_load=params["epsilon_load"], country=country
+                )
+                constraint_added = True
+            else:
+                print(
+                    "Capacity reserve is not added in the first year of the simulation"
+                )
+
+        # Operational reserve: enough spare capacity in every snapshot
+        if country_constraints.get("operational_reserve", {}).get("activate", False):
+            if year > base_year:
+                params = country_constraints["operational_reserve"]
+                check_reserve_params(
+                    "operational_reserve",
+                    params,
+                    ["epsilon_load", "epsilon_vre", "contingency"],
+                )
+                add_operational_reserve(
                     network,
-                    EP_LOAD=reserve_params["epsilon_load"],
-                    EP_VRE=reserve_params["epsilon_vre"],
-                    CONT=reserve_params["contingency"],
-                    method=reserve_params["method"],
+                    epsilon_load=params["epsilon_load"],
+                    epsilon_vre=params["epsilon_vre"],
+                    contingency=params["contingency"],
                     country=country,
                 )
                 constraint_added = True
-            elif year == base_year:
+            else:
                 print(
-                    "Reserve margin constraint is not added in the first year of the "
+                    "Operational reserve is not added in the first year of the "
                     "simulation"
                 )
 
@@ -182,6 +240,17 @@ def extra_functionality_linopt(
                 network,
                 min_must_run_ratio=thermal_must_run["min_must_run_ratio"],
                 country=country,
+            )
+            constraint_added = True
+
+        # Ramp costs of selected technologies
+        if "ramp_costs" in country_constraints and country_constraints[
+            "ramp_costs"
+        ].get("activate", False):
+            add_ramp_costs(
+                network,
+                country=country,
+                technologies=country_constraints["ramp_costs"]["technologies"],
             )
             constraint_added = True
 
@@ -222,9 +291,9 @@ def solve_network(
         # remove activate key from oetc dict
         oetc_setup = {k: v for k, v in oetc.items() if k != "activate"}
 
-        ROOT_FOLDER = pathlib.Path(__file__).parent.parent
+        root_folder = pathlib.Path(__file__).parent.parent
         load_dotenv()
-        env_path = ROOT_FOLDER / "envs" / ".env"
+        env_path = root_folder / "envs" / ".env"
         load_dotenv(dotenv_path=env_path)
         oetc_setup["authentication_server_url"] = os.getenv("AUTH_SERVER")
         oetc_setup["orchestrator_server_url"] = os.getenv("ORCH_SERVER")
@@ -291,13 +360,13 @@ def solve_network(
             keep_references=True,
             extra_functionality=extra_functionality_linopt_config,
         )
-    if n.model.status != "warning":
-        print("model feasible! 🌶 ")
-        return network
-    else:
+    if network.model.status == "warning":
         print("model infeasible compute infeasibilites")
         if solver_name.lower() in ["gurobi", "cplex"]:
-            n.model.print_infeasibilities()
+            network.model.print_infeasibilities()
+        raise RuntimeError(f"Model is infeasible in year {year}")
+    print("model feasible! 🌶 ")
+    return network
 
 
 if __name__ == "__main__":
@@ -307,7 +376,7 @@ if __name__ == "__main__":
 
         snakemake = mock_snakemake("solve_network", sector="p-i-t", years=2025)
     configure_logging(snakemake)
-    scenario_configs = load_scenario_config(
+    sc_configs = load_scenario_config(
         "data/"
         + snakemake.config["path_configs"]["data_folder_name"]
         + "/"
@@ -324,5 +393,5 @@ if __name__ == "__main__":
             n, snakemake.input.re_technical_potential, year=y
         )
     n.export_to_netcdf(snakemake.output.pre_solved)
-    n = solve_network(n, y, scenario_configs=scenario_configs)
+    n = solve_network(n, y, scenario_configs=sc_configs)
     n.export_to_netcdf(snakemake.output.final_network)

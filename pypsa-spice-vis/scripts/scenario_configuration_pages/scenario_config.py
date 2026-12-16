@@ -23,7 +23,6 @@ from scripts.input_st_handler import (
 CO2_OPTIONS = ["co2_cap", "co2_price"]
 INCLUSIVE_OPTIONS = ["both", "neither", "left", "right"]
 MATH_SYMBOL_OPTIONS = ["<=", ">="]
-RESERVE_MARGIN_METHODS = ["static", "dynamic"]
 TEMPORAL_CLUSTERING_METHODS = ["nth_hour", "clustered"]
 EXCLUDED_SECTIONS = {"version", "logging", "solving"}
 MISSING = object()

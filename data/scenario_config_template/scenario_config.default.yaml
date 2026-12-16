@@ -74,15 +74,17 @@ custom_constraints:
     production_constraint_fuels:
       activate: true
       fuels: ["Bio", "Bit", "Gas", "Oil"]
-    reserve_margin:
+    capacity_reserve: # enough firm capacity (capacity x capacity_reserve_factor) for the peak load
       activate: true
-      epsilon_load: 0.1 # the fraction of load that is considered as reserve (pu)
-      epsilon_vre: 0.1 # the contribution of vre to the reserve (pu)
-      contingency: 1000 # extra contingency (MW)
-      method: static # static or dynamic. If static, ignore epsilon_vre
+      epsilon_load: 0.1 # margin above the peak load (pu)
+    operational_reserve: # enough spare capacity (up to capacity x operational_reserve_factor) in every snapshot
+      activate: false
+      epsilon_load: 0.1 # share of the load covered by reserve (pu)
+      epsilon_vre: 0.1 # share of the variable renewable output covered by reserve (pu)
+      contingency: 1000 # extra reserve, e.g. the largest power plant (MW)
     res_generation:
       activate: true
-      math_symbol: "<=" # Left hand side of the formula is the objective
+      math_symbol: ">=" # Left hand side of the formula is the objective
       res_generation_share: # Share of res generation as the Right hand side of the formula
         2030: 0.25
         2035: 0.35
@@ -102,17 +104,22 @@ custom_constraints:
           2030: 18 # unit in TWh
         "SubC":
           2025: 40 # unit in TWh
+    ramp_costs: # ramp up/down costs (currency/MW) are defined in technologies.csv
+      activate: true
+      technologies: ["SubC", "SupC"] # technology types to which ramp costs apply
   YZ:
     energy_independence:
       activate: false
     production_constraint_fuels: 
       activate: true
       fuels: ["Bio", "Bit", "Gas", "Oil"]
-    reserve_margin:
+    capacity_reserve:
+      activate: false
+    operational_reserve:
       activate: false
     res_generation:
       activate: true
-      math_symbol: "<="
+      math_symbol: ">="
       res_generation_share:
         2030: 0.1
         2035: 0.2
@@ -123,11 +130,13 @@ custom_constraints:
       activate: false
     capacity_factor_constraint:
       activate: true
-      values:
+      value:
         "SubC": 0.6
         "SupC": 0.6
         "HDAM": 0.4
     maximum_power_generation_constraint: # maximum power generation per techology, country and year (TWh)
+      activate: false
+    ramp_costs:
       activate: false
         
 #####Solver settings#####
