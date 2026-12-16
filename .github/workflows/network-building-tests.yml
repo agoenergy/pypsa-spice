@@ -14,7 +14,8 @@ on:
       - "scripts/add_brownfield.py"
       - "scripts/_helpers.py"
       - "tests/test_add_brownfield.py"
-      - "envs/environment.yaml"
+      - "pixi.toml"
+      - "pixi.lock"
       - "pyproject.toml"
       - ".github/workflows/network-building-tests.yml"
   push:
@@ -23,31 +24,21 @@ on:
       - "scripts/add_brownfield.py"
       - "scripts/_helpers.py"
       - "tests/test_add_brownfield.py"
-      - "envs/environment.yaml"
+      - "pixi.toml"
+      - "pixi.lock"
       - "pyproject.toml"
       - ".github/workflows/network-building-tests.yml"
   workflow_dispatch:
 
 jobs:
   test:
-    # Fixed Ubuntu version: setup-python has Python 3.12.11 only up to Ubuntu 24.04
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: prefix-dev/setup-pixi@v0.11.3
         with:
-          python-version: "3.12.11"
-      - run: python -m pip install pip==25.2
-      - run: >
-          python -m pip install
-          linopy==0.5.7
-          numpy==1.26.4
-          pandas==2.3.1
-          plotly==6.3.0
-          progressbar2==4.5.0
-          pypsa==1.0.6
-          pytest==9.1.1
-          pyyaml==6.0.3
-          snakemake==9.9.0
-          xarray==2025.8.0
-      - run: python -m pytest tests/test_add_brownfield.py
+          pixi-version: v0.85.0
+          environments: ci
+          locked: true
+          cache: true
+      - run: pixi run -e ci test tests/test_add_brownfield.py

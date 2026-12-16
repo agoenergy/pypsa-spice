@@ -2,46 +2,56 @@
 
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+# Conda environment for users who prefer conda over pixi. It has everything in one
+# environment: the model, Gurobi, PyPSA-SPICE-Vis, the web workspace, tests, linting,
+# notebooks and the documentation.
+# pixi.toml is the source of truth: when you change a version there, change it here too.
+# Node.js for the web workspace is not included, because conda cannot install it
+# together with weasyprint 62.3: install it from https://nodejs.org instead.
+
 name: hotpot
 channels:
   - conda-forge
   - bioconda
   - Gurobi
 dependencies:
-  - black==25.1.0
-  - fastapi==0.141.1
-  - flake8==7.3.0
-  - glib==2.84.3 
-  - gurobi==12.0.3
-  - ipykernel==6.30.0
-  - isort==6.0.1
+  # core functionality of PyPSA-SPICE
+  - colorama==0.4.6
   - linopy==0.5.7
-  - mkdocs-material==9.6.16
-  - mkdocs-video==1.5.0
   - numpy==1.26.4
   - pandas==2.3.1
-  - pip==25.2
   - plotly==6.3.0
-  - pre-commit==4.3.0
   - progressbar2==4.5.0
-  - pycountry==24.6.1
-  - pymdown-extensions==10.16.1
   - pypsa==1.0.6
-  - pytest==9.1.1
-  - pyyaml==6.0.3
   - python==3.12.11
   - python-dotenv==1.0.1
+  - pyyaml==6.0.3
+  - ruamel.yaml==0.18.17
   - snakemake-minimal==9.9.0
-  - streamlit==1.55.0
   - tsam==2.3.9
-  - uvicorn-standard==0.54.0
-  - weasyprint==65.1 
   - xarray==2025.8.0
-  - yaml==0.2.5
+  # Gurobi solver
+  - gurobi==12.0.3
+  # PyPSA-SPICE-Vis
+  - streamlit==1.55.0
+  # web workspace
+  - fastapi==0.141.1
+  - uvicorn-standard==0.54.0
+  # testing, linting and notebooks
+  - ipykernel==6.30.0
+  - pre-commit==4.3.0
+  - pytest==9.1.1
+  # documentation: weasyprint 62.3 for mkdocs-to-pdf 0.10.1, pydyf 0.10.0 for weasyprint
+  - glib==2.84.3
+  - mkdocs-material==9.6.16
+  - mkdocs-video==1.5.0
+  - pydyf==0.10.0
+  - pymdown-extensions==10.16.1
+  - weasyprint==62.3
+  - pip==25.2
   - pip:
       - markdown-katex==202406.1035
       - mkdocs-awesome-pages-plugin==2.10.0
-      - mkdocs-to-pdf==0.10.1     
+      - mkdocs-to-pdf==0.10.1
       - streamlit-extras==1.5.0
       - streamlit-js-eval==0.1.7
-      - ruamel-yaml==0.18.17

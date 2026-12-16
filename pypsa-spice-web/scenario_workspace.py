@@ -59,8 +59,8 @@ def _confined(candidate: Path, parent: Path) -> Path:
 def _git_value(repo: Path, *arguments: str) -> str:
     """Run a git command in a repository, empty on failure."""
     try:
-        result = subprocess.run(  # noqa: S603, S607
-            ["git", "-C", str(repo), *arguments],
+        result = subprocess.run(  # noqa: S603
+            ["git", "-C", str(repo), *arguments],  # noqa: S607
             check=False,
             capture_output=True,
             text=True,

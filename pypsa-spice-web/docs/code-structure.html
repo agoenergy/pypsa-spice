@@ -275,7 +275,7 @@ browser localStorage
 npm --prefix pypsa-spice-web/frontend run check
 npm --prefix pypsa-spice-web/frontend test
 npm --prefix pypsa-spice-web/frontend run build
-conda run -n hotpot python -m unittest discover -s tests -p 'test*.py' -q
+pixi run -e dev python -m unittest discover -s tests -p 'test*.py' -q
 git diff --check -- pypsa-spice-web tests</pre>
         <p>Chart calculations and traces have dedicated tests in <code>shared/chartData.test.ts</code> and <code>shared/plotTraces.test.ts</code>.</p>
         <div class="grid two">

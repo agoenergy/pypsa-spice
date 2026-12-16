@@ -353,7 +353,6 @@ if __name__ == "__main__":
     # Render global industry input relevant sections for timeseries tables
     for table_name, section_config in app_input_config["Global_input"].items():
         if section_config.get("timeseries") and "demand" not in table_name.lower():
-
             render_input_industry_timeseries_section(
                 title=table_name,
                 selected_types=sector_selected_types,

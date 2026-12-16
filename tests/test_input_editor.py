@@ -156,7 +156,7 @@ class InputEditorTests(unittest.TestCase):
         """Technologies keeps numeric columns editable and identifiers locked."""
         target = self.temp_path / "technologies.csv"
         target.write_text(
-            "country,technology,carrier,efficiency,p_max_pu\n" "XY,PHOT,Solar,1,0.9\n",
+            "country,technology,carrier,efficiency,p_max_pu\nXY,PHOT,Solar,1,0.9\n",
             encoding="utf-8",
         )
         config = {"timeseries": False, "filter_col": "technology"}

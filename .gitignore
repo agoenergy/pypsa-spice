@@ -47,3 +47,6 @@ pypsa-spice-web/frontend/dist/
 !data/example/project_01/input/
 !data/global_input_template/
 !data/scenario_config_template/
+# pixi environments
+.pixi/*
+!.pixi/config.toml

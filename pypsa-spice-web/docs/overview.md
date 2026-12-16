@@ -23,20 +23,31 @@ Base web UI decisions on the current React frontend, this documentation, and exp
 
 ### 1. Install dependencies
 
-Install [Node.js](https://nodejs.org/) with `npm`, then from the repository root:
+Install [pixi](https://pixi.sh), then from the repository root:
 
 ```bash
-conda env update -n hotpot -f envs/environment.yaml --prune
+pixi install
 ```
 
-Rerun it when the Python dependencies change. `app.py` installs the frontend packages itself when
+This installs Python, the backend packages and Node.js with `npm`. `pixi run` also updates the
+environment when `pixi.toml` changes. `app.py` installs the frontend packages itself when
 `frontend/node_modules/` is missing. When the frontend dependencies change, `app.py` will update them automatically.
 
 ### 2. Run app locally
 
-From the repository root, first activate the `hotpot` environment and then use one of the following commands:
+From the repository root, use one of the following commands:
 
 ```bash
+pixi run web      # use the app
+pixi run web-dev  # develop the app
+```
+
+If you use conda instead of pixi, install [Node.js](https://nodejs.org/) with `npm` (the conda
+environment does not include it), create the environment once with
+`conda env create -f envs/environment.yaml`, then start the app from the activated environment:
+
+```bash
+conda activate hotpot
 python pypsa-spice-web/app.py        # use the app
 python pypsa-spice-web/app.py --dev  # develop the app
 ```
@@ -204,12 +215,12 @@ Starting a run creates `logs/web_runs/<run-id>/base_config.yaml` and replaces on
 - `path_configs.input_scenario_name`
 - `path_configs.output_scenario_name`
 
-The app does not change the checked-in `base_config.yaml`. Each run also writes `run_manifest.json` with the selection, target, hotpot environment, data repository state, and SHA-256 hashes for the selected scenario and shared global inputs. FastAPI then runs the root `Snakefile` with the `solve_all_networks` target. Only one web-launched run can be active. Review & run shows the current rule, logo-chilli progress, final state, and the tail of the Snakemake log. Complete logs and saved state remain under `logs/web_runs/<run-id>/`.
+The app does not change the checked-in `base_config.yaml`. Each run also writes `run_manifest.json` with the selection, target, environment name, data repository state, and SHA-256 hashes for the selected scenario and shared global inputs. FastAPI then runs the root `Snakefile` with the `solve_all_networks` target. Only one web-launched run can be active. Review & run shows the current rule, logo-chilli progress, final state, and the tail of the Snakemake log. Complete logs and saved state remain under `logs/web_runs/<run-id>/`.
 
-Model runs always use the `hotpot` Conda environment. If the web server already runs in `hotpot`, the runner uses its Snakemake installation. Otherwise, it launches `conda run --no-capture-output -n hotpot snakemake`. Set `SNAKEMAKE_COMMAND` to override this command locally.
+Model runs use the same environment as the web server: the runner starts Snakemake with the server's Python (`python -m snakemake`), so `pixi run web` runs the model in the `default` pixi environment and `pixi run -e dev web` in `dev`. Set `SNAKEMAKE_COMMAND` to override this command locally.
 
 ```bash
-SNAKEMAKE_COMMAND="conda run -n hotpot snakemake" python pypsa-spice-web/app.py
+SNAKEMAKE_COMMAND="pixi run -e server snakemake" pixi run web
 ```
 
 ## Result-file access
