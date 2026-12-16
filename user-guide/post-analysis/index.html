@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://agora-energiewende.org/user-guide/post-analysis/">
+        <link rel="canonical" href="https://agoenergy.github.io/pypsa-spice/user-guide/post-analysis/">
       
       
         <link rel="prev" href="../transport_sector/">
@@ -660,6 +660,8 @@
       
         
       
+        
+      
     
     
     
@@ -926,7 +928,7 @@
 <td><code>ene_opex_by_type_yearly</code></td>
 <td>Energy</td>
 <td>million currency</td>
-<td>OPEX in energy sectors by technology (e.g., <code>CCGT</code>) by modelling year</td>
+<td>OPEX in energy sectors by technology (e.g., <code>CCGT</code>) by modelling year, including ramp costs (if activated)</td>
 </tr>
 <tr>
 <td><code>ind_cap_by_carrier_by_region_yearly</code></td>
@@ -1106,13 +1108,19 @@
 <td><code>pow_opex_by_type_yearly</code></td>
 <td>Power</td>
 <td>million currency</td>
-<td>OPEX in the power sector by technology (e.g., <code>CCGT</code>) by modelling year</td>
+<td>OPEX in the power sector by technology (e.g., <code>CCGT</code>) by modelling year, including ramp costs (if activated)</td>
 </tr>
 <tr>
 <td><code>pow_overnight_inv_by_type_yearly</code></td>
 <td>Power</td>
 <td>million currency</td>
 <td>Overnight investment cost in the power sector by technology (e.g., <code>CCGT</code>) by modelling year</td>
+</tr>
+<tr>
+<td><code>pow_ramp_cost_by_type_yearly</code></td>
+<td>Power</td>
+<td>million currency</td>
+<td>Ramp costs in the power sector by technology (e.g., <code>CCGT</code>) by modelling year (only if <code>ramp_costs</code> is activated)</td>
 </tr>
 <tr>
 <td><code>pow_reserve_by_type_hourly</code></td>
@@ -1342,6 +1350,8 @@
     
     
       <script src="../../assets/javascripts/bundle.50899def.min.js"></script>
+      
+        <script src="../../assets/js/gurubase-widget.js"></script>
       
     
   </body>

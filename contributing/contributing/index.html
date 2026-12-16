@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://agora-energiewende.org/contributing/contributing/">
+        <link rel="canonical" href="https://agoenergy.github.io/pypsa-spice/contributing/contributing/">
       
       
         <link rel="prev" href="../../tutorials-and-examples/publication/">
@@ -438,6 +438,8 @@
       
         
       
+        
+      
     
     
     
@@ -647,6 +649,24 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      Tests
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      Documentation
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -764,16 +784,27 @@
 <li>Fork the repository on GitHub</li>
 <li>Clone your fork: <code>git clone https://github.com/&lt;your-username&gt;/pypsa-spice.git</code></li>
 <li>Fetch the upstream tags <code>git fetch --tags https://github.com/agoenergy/pypsa-spice/pypsa-spice.git</code></li>
-<li>Install with dependencies in editable mode: <code>pip install -e .[dev]</code></li>
-<li>Setup linter and formatter, e.g <code>pre-commit install</code> (see <a href="#pre-commit">Pre-commit</a>)</li>
+<li>Install the development environment with <a href="https://pixi.sh">pixi</a>: <code>pixi install -e dev</code> (see <a href="../../getting-started/installation/">Installation</a>)</li>
+<li>Set up the linter and formatter: <code>pixi run -e dev pre-commit install</code> (see <a href="#pre-commit">Pre-commit</a>)</li>
 <li>Open a new branch and write your code</li>
 <li>Push your changes to your fork and create a pull request on GitHub</li>
 </ol>
 <h2 id="pre-commit">Pre-commit<a class="headerlink" href="#pre-commit" title="Permanent link">¶</a></h2>
-<p>We use <a href="https://pre-commit.com/">pre-commit</a> to maintain consistent code style and catch common errors before commits. The pre-commit package is included in the <code>pypsa-spice</code> environment. To enable automatic formatting before each commit (recommended), run this command once:</p>
-<div class="language-bash highlight"><span class="filename">Initialize pre-commit</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pre-commit<span class="w"> </span>install
+<p>We use <a href="https://pre-commit.com/">pre-commit</a> to maintain consistent code style and catch common errors before commits. It runs <a href="https://docs.astral.sh/ruff/">ruff</a> for linting and formatting, and <a href="https://pylint.readthedocs.io/">pylint</a>. Their versions are set in <code>.pre-commit-config.yaml</code>, and the ruff rules in <code>pyproject.toml</code>. To check and format your changes automatically before each commit (recommended), run this command once:</p>
+<div class="language-bash highlight"><span class="filename">Initialize pre-commit</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>dev<span class="w"> </span>pre-commit<span class="w"> </span>install
 </span></code></pre></div>
-<p>This will automatically check the changes which are staged before you commit them.</p></div>
+<p>This will automatically check the changes which are staged before you commit them. To check all files at once, run <code>pixi run lint</code>. The same checks run on GitHub for every pull request.</p>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">¶</a></h2>
+<p>The tests are in the <code>tests/</code> folder and use <a href="https://docs.pytest.org/">pytest</a>. Run them from the root of the repository:</p>
+<div class="language-bash highlight"><span class="filename">Run all tests</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pixi<span class="w"> </span>run<span class="w"> </span><span class="nb">test</span>
+</span></code></pre></div>
+<p>To run only the tests of one file, add its path, e.g. <code>pixi run test tests/test_build_skeleton.py</code>.</p>
+<p>When you change <code>build_skeleton</code>, <code>input_consistency_check</code>, the custom constraints or the files they use, their tests also run automatically on GitHub for your pull request. Please make sure they pass, and add a test when you fix a bug, so it cannot come back unnoticed.</p>
+<h2 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">¶</a></h2>
+<p>The documentation is in the <code>docs/</code> folder and is built with <a href="https://squidfunk.github.io/mkdocs-material/">Material for MkDocs</a>. To preview your changes while you edit, run:</p>
+<div class="language-bash highlight"><span class="filename">Preview the documentation</span><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>docs
+</span></code></pre></div>
+<p>Then open <a href="http://127.0.0.1:8001">http://127.0.0.1:8001</a>. The page reloads every time you save a file. To also create the PDF version, run <code>pixi run docs-pdf</code>.</p></div>
 
 
 
@@ -942,6 +973,8 @@
     
     
       <script src="../../assets/javascripts/bundle.50899def.min.js"></script>
+      
+        <script src="../../assets/js/gurubase-widget.js"></script>
       
     
   </body>

@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://agora-energiewende.org/getting-started/installation/">
+        <link rel="canonical" href="https://agoenergy.github.io/pypsa-spice/getting-started/installation/">
       
       
         <link rel="prev" href="../overview/">
@@ -511,9 +511,9 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#install-python-dependencies" class="md-nav__link">
+  <a href="#install-the-dependencies" class="md-nav__link">
     <span class="md-ellipsis">
-      Install Python dependencies
+      Install the dependencies
     </span>
   </a>
   
@@ -628,6 +628,8 @@
   
     
     
+      
+        
       
         
       
@@ -846,30 +848,99 @@
 <div class="language-shell highlight"><span class="filename">Cloning the repository</span><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/agoenergy/pypsa-spice.git
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>pypsa-spice
 </span></code></pre></div>
-<h2 id="install-python-dependencies">Install Python dependencies<a class="headerlink" href="#install-python-dependencies" title="Permanent link">¶</a></h2>
-<p>PyPSA-SPICE needs a set of Python packages to function. We recommend using <strong>Conda</strong>, a package and environment management system, to handle these dependencies.</p>
-<p>Start by installing <a href="https://docs.conda.io/en/latest/miniconda.html" target="_blank">Miniconda</a>, a lightweight version of <a href="https://www.anaconda.com/" target="_blank">Anaconda</a> that includes only Conda and its core dependencies. If you already have Conda installed, you can skip this step. For installation instructions tailored to your operating system, refer to the <a href="https://docs.conda.io/projects/conda/en/latest/user-guide/install/" target="_blank">official Conda installation guide</a>.</p>
-<p>Once Conda is installed, we recommend installing <strong>Mamba</strong>, a fast drop-in replacement for Conda that significantly speeds up environment installation. According to the <a href="https://mamba.readthedocs.io/en/latest/installation/mamba-installation.html" target="_blank">official mamba documentation</a>, the recommended way to install it is via <strong>Miniforge3</strong>, a minimal Conda installer bundled with Mamba.</p>
-<p>Installation steps for Miniforge3 vary depending on your operating system. You can find platform-specific instructions in the <a href="https://github.com/conda-forge/miniforge" target="_blank">official Miniforge guide</a>.</p>
-<p>For example, if you’re using Linux system, you can install Miniforge3 by running the following command outside the PyPSA-SPICE folder and following the prompts:</p>
-<div class="language-shell highlight"><span class="filename">Installing Miniforge3 on Linux</span><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nb">cd</span><span class="w"> </span>..
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>curl<span class="w"> </span>-L<span class="w"> </span>-O<span class="w"> </span><span class="s2">"https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-x86_64.sh"</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>bash<span class="w"> </span>Miniforge3-$<span class="w"> </span>Miniforge3-Linux-x86_64.sh
+<h2 id="install-the-dependencies">Install the dependencies<a class="headerlink" href="#install-the-dependencies" title="Permanent link">¶</a></h2>
+<p>PyPSA-SPICE uses <a href="https://pixi.sh" target="_blank">pixi</a> to install Python and all the packages it needs. Pixi installs exactly the versions listed in <code>pixi.lock</code>, so everyone works with the same packages, on Linux, macOS and Windows.</p>
+<p>First, install pixi (once per computer):</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked id="__tabbed_1_1" name="__tabbed_1" type="radio"><input id="__tabbed_1_2" name="__tabbed_1" type="radio"><input id="__tabbed_1_3" name="__tabbed_1" type="radio"><div class="tabbed-labels"><label for="__tabbed_1_1">on Mac or Linux</label><label for="__tabbed_1_2">on Mac with Homebrew</label><label for="__tabbed_1_3">on Windows</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-fsSL<span class="w"> </span>https://pixi.sh/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>sh
 </span></code></pre></div>
-<p>You can switch to any other directory outside the folder you cloned PyPSA-SPICE.</p>
-<p><strong>Important notes:</strong></p>
-<ol>
-<li><strong>Mambaforge</strong> is deprecated as of July 2024 and was officially retired after January 2025. For this reason, we recommend using Miniforge3 instead.</li>
-<li>Install Miniforge3 or mamba packages only in the base Conda environment. Installing them in other environments may lead to compatibility issues or unexpected errors.</li>
-<li>Miniforge3 and Mambaforge use different environment paths. If you switch from one to the other, you will need to recreate all Conda environments, as they are not shared between the two setups.</li>
-</ol>
-<p>The required Python packages for PyPSA-SPICE are listed in the <code>environment.yaml</code> (via conda or mamba) and <code>requirements.txt</code> (via pip). You can create and activate the environment (which is called <code>hotpot</code>) using the following commands:</p>
-<div class="language-bash highlight"><span class="filename">Installing and activating the virtual environment</span><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>mamba<span class="w"> </span>env<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>envs/environment.yaml
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>conda<span class="w"> </span>activate<span class="w"> </span>hotpot
+</div>
+<div class="tabbed-block">
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>brew<span class="w"> </span>install<span class="w"> </span>pixi
 </span></code></pre></div>
-<p>Note that the environment activation is local to the currently open terminal session. If you open a new terminal window, you will need to re-run the activation command.</p>
+</div>
+<div class="tabbed-block">
+<div class="language-powershell highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">powershell</span> <span class="n">-ExecutionPolicy</span> <span class="n">ByPass</span> <span class="n">-c</span> <span class="s2">"irm -useb https://pixi.sh/install.ps1 | iex"</span>
+</span></code></pre></div>
+</div>
+</div>
+</div>
+<p>Then open a new terminal, go to the <code>pypsa-spice</code> folder, and install the environment:</p>
+<div class="language-bash highlight"><span class="filename">Installing the environment</span><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>pixi<span class="w"> </span>install
+</span></code></pre></div>
+<p>There is no environment to activate: run every command with <code>pixi run</code>, which always uses the right environment. For example, <code>pixi run solve</code> runs the model. If you prefer an activated shell, use <code>pixi shell</code>.</p>
+<p>PyPSA-SPICE has several environments for different uses:</p>
+<table>
+<thead>
+<tr>
+<th>Environment</th>
+<th>For</th>
+<th>Install</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>default</code></td>
+<td>running the model, PyPSA-SPICE-Vis and the web workspace</td>
+<td><code>pixi install</code></td>
+</tr>
+<tr>
+<td><code>dev</code></td>
+<td>contributing: everything in <code>default</code>, plus tests, linting and notebooks</td>
+<td><code>pixi install -e dev</code></td>
+</tr>
+<tr>
+<td><code>server</code></td>
+<td>only building and solving the model, e.g. on a server</td>
+<td><code>pixi install -e server</code></td>
+</tr>
+<tr>
+<td><code>docs</code></td>
+<td>building this documentation</td>
+<td>installed automatically by <code>pixi run docs</code></td>
+</tr>
+</tbody>
+</table>
+<p>The most common commands are available as tasks:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pixi run build-skeleton</code></td>
+<td>creates the input data structure from <code>base_config.yaml</code></td>
+</tr>
+<tr>
+<td><code>pixi run check-inputs</code></td>
+<td>checks the input files of a scenario</td>
+</tr>
+<tr>
+<td><code>pixi run solve</code></td>
+<td>runs the whole model builder workflow</td>
+</tr>
+<tr>
+<td><code>pixi run vis</code></td>
+<td>starts <a href="../../visualisation-tool/pypsa-spice-vis/">PyPSA-SPICE-Vis</a></td>
+</tr>
+<tr>
+<td><code>pixi run web</code></td>
+<td>starts the <a href="../../visualisation-tool/web-workspace/">web workspace</a></td>
+</tr>
+<tr>
+<td><code>pixi run docs</code></td>
+<td>serves this documentation at <a href="http://127.0.0.1:8001">http://127.0.0.1:8001</a></td>
+</tr>
+</tbody>
+</table>
+<p>Run <code>pixi task list</code> to see all tasks.</p>
 <h2 id="install-a-solver">Install a solver<a class="headerlink" href="#install-a-solver" title="Permanent link">¶</a></h2>
-<p>Th network model created in PyPSA-SPICE model builder is passed to an external solver to perform total annual system cost minimisation and obtain optimal power flows. PyPSA-SPICE is compatible with several solvers that can be installed via Python. In our default environment, Gurobi and HiGHs solvers are installed (packages installed not licenses). Below is a list of supported solvers along with links to their official installation guides for different operating systems:</p>
+<p>The network model created in PyPSA-SPICE model builder is passed to an external solver to perform total annual system cost minimisation and obtain optimal power flows. PyPSA-SPICE is compatible with several solvers that can be installed via Python. The <code>default</code>, <code>dev</code> and <code>server</code> environments include the HiGHS and Gurobi solvers (the packages, not a Gurobi licence). Below is a list of supported solvers along with links to their official installation guides for different operating systems:</p>
 <table>
 <thead>
 <tr>
@@ -917,21 +988,22 @@
 </tbody>
 </table>
 <p>Commercial solvers such as Gurobi currently significantly outperform open-source solvers for large-scale problems. In some cases, using a commercial solver may be necessary to obtain a feasible solution. However, open-source solvers are being improved recently, and some of them already perform very well for small to medium-sized problems. Please check the <a href="https://openenergybenchmark.org/dashboard/main-results" target="_blank">solver benchmarking results</a> to compare their performance.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked id="__tabbed_1_1" name="__tabbed_1" type="radio"><input id="__tabbed_1_2" name="__tabbed_1" type="radio"><div class="tabbed-labels"><label for="__tabbed_1_1">on Mac or Linux</label><label for="__tabbed_1_2">on Windows</label></div>
+<p>To use another open-source solver, add it to your local environment with <code>pixi add</code>:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked id="__tabbed_2_1" name="__tabbed_2" type="radio"><input id="__tabbed_2_2" name="__tabbed_2" type="radio"><div class="tabbed-labels"><label for="__tabbed_2_1">on Mac or Linux</label><label for="__tabbed_2_2">on Windows</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>conda<span class="w"> </span>activate<span class="w"> </span>hotpot
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>ipopt<span class="w"> </span>coincbc
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>pixi<span class="w"> </span>add<span class="w"> </span>ipopt<span class="w"> </span>coincbc
 </span></code></pre></div>
 </div>
 <div class="tabbed-block">
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>conda<span class="w"> </span>activate<span class="w"> </span>hotpot
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>ipopt<span class="w"> </span>glpk
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>pixi<span class="w"> </span>add<span class="w"> </span>ipopt<span class="w"> </span>glpk
 </span></code></pre></div>
 </div>
 </div>
 </div>
-<p>On Windows, new versions of <code>ipopt</code> have caused problems. Consider downgrading to version 3.11.1.</p>
+<p>This changes <code>pixi.toml</code> and <code>pixi.lock</code>. Do not commit these changes, unless the solver should be added for everyone.</p>
+<p>On Windows, new versions of <code>ipopt</code> have caused problems. Consider downgrading to version 3.11.1, e.g. with <code>pixi add ipopt==3.11.1</code>.</p>
+<p>To use Gurobi, you also need a valid Gurobi licence file (<code>gurobi.lic</code>) on your computer. Without a licence, use HiGHS.</p>
 <h2 id="set-up-the-default-configuration">Set up the default configuration<a class="headerlink" href="#set-up-the-default-configuration" title="Permanent link">¶</a></h2>
 <p>PyPSA-SPICE requires two configuration files:</p>
 <ol>
@@ -945,14 +1017,14 @@
 <p>To get started, configure <code>base_config.yaml</code> first, then run the data setup process. Once complete, you can configure individual scenarios using their respective <code>scenario_config.yaml</code> files. For detailed configuration options, refer to <a href="../input-data/model-builder-configuration/">model-builder-configuration</a>.</p>
 <h2 id="quick-execution-of-the-model-builder-using-template-data">Quick execution of the model builder using template data<a class="headerlink" href="#quick-execution-of-the-model-builder-using-template-data" title="Permanent link">¶</a></h2>
 <p>To have a first glance of how the model builder works, template data in <code>data/example</code> folder can be used. You can run the entire workflow with the following command:</p>
-<div class="language-bash highlight"><span class="filename">Running the entire workflow using this single command</span><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>snakemake<span class="w"> </span>-j1<span class="w"> </span>-c4<span class="w"> </span>solve_all_networks<span class="w"> </span><span class="c1"># (1)!</span>
+<div class="language-bash highlight"><span class="filename">Running the entire workflow</span><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>solve
+</span></code></pre></div>
+<p>This runs <code>snakemake -call</code>, which uses all available CPU cores. To choose the number of jobs and threads, run Snakemake through pixi directly:</p>
+<div class="language-bash highlight"><span class="filename">Running the entire workflow with 1 job and 4 threads</span><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>pixi<span class="w"> </span>run<span class="w"> </span>snakemake<span class="w"> </span>-j1<span class="w"> </span>-c4<span class="w"> </span>solve_all_networks<span class="w"> </span><span class="c1"># (1)!</span>
 </span></code></pre></div>
 <ol>
 <li><code>-j1</code> means running only 1 job in parallel at a time and <code>-c4</code> means allowing each job to use up to 4 CPU threads.</li>
 </ol>
-<p>or</p>
-<div class="language-bash highlight"><span class="filename">Running the entire workflow using this call command</span><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>snakemake<span class="w"> </span>-call
-</span></code></pre></div>
 <p>For more information, please refer to the <a href="https://snakemake.readthedocs.io/en/stable/index.html" target="_blank">Snakemake documentation</a> to adjust the cores and threads to use.</p></div>
 
 
@@ -1122,6 +1194,8 @@
     
     
       <script src="../../assets/javascripts/bundle.50899def.min.js"></script>
+      
+        <script src="../../assets/js/gurubase-widget.js"></script>
       
     
   </body>

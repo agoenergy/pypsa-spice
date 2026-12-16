@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://agora-energiewende.org/getting-started/input-data/new-model/">
+        <link rel="canonical" href="https://agoenergy.github.io/pypsa-spice/getting-started/input-data/new-model/">
       
       
         <link rel="prev" href="../../installation/">
@@ -614,6 +614,21 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Step 4: fill in the skeleton CSVs">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#check-your-input-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      Check your input files
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -799,6 +814,8 @@
   
     
     
+      
+        
       
         
       
@@ -1127,6 +1144,27 @@ You can reuse this pattern whenever you need a new, self-contained data folder, 
 <li>check <a href="../global_csv_template/">Global CSV template</a> for default  file descriptions of country-level data.</li>
 <li>see <a href="../regional_csv_template/">Regional CSV template</a> for detailed file descriptions of region-level data.</li>
 </ul>
+<h3 id="check-your-input-files">Check your input files<a class="headerlink" href="#check-your-input-files" title="Permanent link">¶</a></h3>
+<p>While you fill in the files, and before you run the model, check them with:</p>
+<div class="language-bash highlight"><span class="filename">Check the input files</span><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>snakemake<span class="w"> </span>-c1<span class="w"> </span>input_consistency_check
+</span></code></pre></div>
+<p>It checks the global input files and the files of the scenario set in <code>input_scenario_name</code>, and compares them with <code>base_config.yaml</code>. It reports two kinds of problems:</p>
+<ul>
+<li><strong>Errors</strong> are mistakes to fix:<ul>
+<li>a file or a column that <code>build_skeleton</code> created is missing, or a file is empty</li>
+<li>an entry (e.g. a load or a technology's costs) misses a year from <code>years</code>, or a file has a year that isn't in <code>years</code></li>
+<li>a cost column isn't in the <code>currency</code></li>
+<li>a country or region from <code>regions</code> has no buses</li>
+<li>a bus is used but not defined in <code>buses.csv</code></li>
+<li>a name appears twice</li>
+<li>a value in a column marked <code>Please fill here</code> isn't a number, or isn't <code>TRUE</code>, <code>FALSE</code>, <code>1</code> or <code>0</code> in the <code>p_nom_extendable</code> and <code>e_nom_extendable</code> columns. Other columns aren't checked.</li>
+</ul>
+</li>
+<li><strong>Not filled yet</strong> lists the files that still have cells with <code>Please fill here</code> or empty cells.</li>
+</ul>
+<p>A new skeleton has no errors, but all its files are on the "not filled yet" list. Deleting rows, for example of technologies you don't need, isn't reported, and extra columns or extra CSV files are ignored. The files of sectors that aren't in <code>sector</code> must exist, but their values aren't checked.</p>
+<p>The problems are shown in the terminal and saved to <code>logs/input_consistency_check.log</code>. The check only reports them; it doesn't change your files or stop the workflow.</p>
+<p>You can also run the check for any project and scenario from the apps, which list the problems file by file: on the <strong>Check inputs</strong> page of <a href="../../../visualisation-tool/pypsa-spice-vis/#check-your-input-data">PyPSA-SPICE-Vis</a>, or in the <strong>Input check</strong> panel on the <strong>Review &amp; run</strong> page of the <a href="../../../visualisation-tool/web-workspace/#check-the-inputs-of-a-scenario-beta">web workspace</a>. Both use the years, currency and regions in <code>base_config.yaml</code>.</p>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
 <p>By default, the input structure considers large number of technologies represented in the model. If the particular technologies are not needed in your model, it is good practice to remove the input data for these technologies. You can also define your own technologies and customise the model accordingly.  </p>
@@ -1306,6 +1344,8 @@ You can reuse this pattern whenever you need a new, self-contained data folder, 
     
     
       <script src="../../../assets/javascripts/bundle.50899def.min.js"></script>
+      
+        <script src="../../../assets/js/gurubase-widget.js"></script>
       
     
   </body>

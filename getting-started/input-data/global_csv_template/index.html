@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://agora-energiewende.org/getting-started/input-data/global_csv_template/">
+        <link rel="canonical" href="https://agoenergy.github.io/pypsa-spice/getting-started/input-data/global_csv_template/">
       
       
         <link rel="prev" href="../new-model/">
@@ -833,6 +833,8 @@
       
         
       
+        
+      
     
     
     
@@ -1074,9 +1076,9 @@
 <h2 id="power-plant-costs">Power plant costs<a class="headerlink" href="#power-plant-costs" title="Permanent link">¶</a></h2>
 <p><code>power_plant_costs.csv</code> defines cost data for all technologies in each country. It includes:</p>
 <ul>
-<li>Capital expenditure (CAPEX) in USD/MW (currency based on input data)</li>
-<li>Fixed operation and maintenance cost (FOM) in USD/MW (currency based on input data)</li>
-<li>Variable operation and maintenance cost (VOM) in USD/MWh (currency based on input data)</li>
+<li>Capital expenditure (CAPEX) in the configured currency based on input data (e.g. USD/MW)</li>
+<li>Fixed operation and maintenance cost (FOM) in the configured currency based on input data (e.g. USD/MW)</li>
+<li>Variable operation and maintenance cost (VOM) in the configured currency based on input data (e.g. USD/MWh)</li>
 </ul>
 <p>Note: Currencies may vary depending on the source data.</p>
 <p>This data applies to generators, storage, converters, and storage capacity expansion (In the case of lithium battery, it refers to inverter costs).</p>
@@ -1086,9 +1088,9 @@
 <h2 id="storage-costs">Storage costs<a class="headerlink" href="#storage-costs" title="Permanent link">¶</a></h2>
 <p><code>storage_costs.csv</code> covers the cost structure for all storage tanks (storage volume or energy capacity) in each country. It includes:</p>
 <ul>
-<li>Capital expenditure (CAPEX) in USD/MW (currency based on input data)</li>
-<li>Fixed operation and maintenance cost (FOM) in USD/MW (currency based on input data)</li>
-<li>Variable operation and maintenance cost (VOM) in USD/MWh (currency based on input data)</li>
+<li>Capital expenditure (CAPEX) in the configured currency based on input data (e.g. USD/MW)</li>
+<li>Fixed operation and maintenance cost (FOM) in the configured currency based on input data (e.g. USD/MW)</li>
+<li>Variable operation and maintenance cost (VOM) in the configured currency based on input data (e.g. USD/MWh)</li>
 </ul>
 <p>Note: Currencies may vary depending on the source data.</p>
 <h2 id="storage-inflows">Storage inflows<a class="headerlink" href="#storage-inflows" title="Permanent link">¶</a></h2>
@@ -1170,12 +1172,24 @@
 <td>Maximum active power increase from one snapshot to the next (per unit)</td>
 </tr>
 <tr>
+<td><code>ramp_up_cost</code></td>
+<td>Cost of increasing power output by 1 MW from one snapshot to the next (currency/MW). Used only if <code>ramp_costs</code> is activated in the scenario config</td>
+</tr>
+<tr>
+<td><code>ramp_down_cost</code></td>
+<td>Cost of decreasing power output by 1 MW from one snapshot to the next (currency/MW). Used only if <code>ramp_costs</code> is activated in the scenario config</td>
+</tr>
+<tr>
 <td><code>standing_loss</code></td>
 <td>Hourly energy loss from storage</td>
 </tr>
 <tr>
-<td><code>r_rating</code></td>
-<td>Contribution of reserve rating (if used)</td>
+<td><code>capacity_reserve_factor</code></td>
+<td>Share of the capacity that counts as firm capacity for the peak load (0-1). Used by the <code>capacity_reserve</code> constraint</td>
+</tr>
+<tr>
+<td><code>operational_reserve_factor</code></td>
+<td>Maximum share of the capacity that can be kept free as operating reserve (0-1). Used by the <code>operational_reserve</code> constraint</td>
 </tr>
 </tbody>
 </table></div>
@@ -1347,6 +1361,8 @@
     
     
       <script src="../../../assets/javascripts/bundle.50899def.min.js"></script>
+      
+        <script src="../../../assets/js/gurubase-widget.js"></script>
       
     
   </body>

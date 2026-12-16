@@ -8,13 +8,13 @@
       
       
       
-        <link rel="canonical" href="https://agora-energiewende.org/visualisation-tool/pypsa-spice-vis/">
+        <link rel="canonical" href="https://agoenergy.github.io/pypsa-spice/visualisation-tool/pypsa-spice-vis/">
       
       
         <link rel="prev" href="../../getting-started/input-data/model-builder-execution/">
       
       
-        <link rel="next" href="../vis-sections-and-charts/">
+        <link rel="next" href="../web-workspace/">
       
       
       <link rel="icon" href="../../assets/favicon/favicon.ico">
@@ -440,6 +440,8 @@
       
         
       
+        
+      
     
     
     
@@ -548,6 +550,15 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#check-your-input-data" class="md-nav__link">
+    <span class="md-ellipsis">
+      Check your input data
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -575,6 +586,29 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../web-workspace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    Web workspace (beta)
+    
+  </span>
+  
+
+      </a>
     </li>
   
 
@@ -821,6 +855,15 @@
 </div>
 </div>
 <p>After running, you will be able to see a local web link/url in the terminal. Simply open the link/url in your browser and you will be able to see the visualisations.</p>
+<h3 id="check-your-input-data">Check your input data<a class="headerlink" href="#check-your-input-data" title="Permanent link">¶</a></h3>
+<p>Open the <strong>Check inputs</strong> page from the top navigation, select the project and input scenario in the sidebar and press <strong>Check inputs</strong>. The app runs the same input consistency check as the model, using the years, currency and regions in <code>base_config.yaml</code>. It takes a few seconds.</p>
+<p>The page lists all checks with what each one covers, using the values from <code>base_config.yaml</code>, and marks each as passed (green) or with the number of problems it found: files, columns, years, currency, regions, buses, unique names, values, and filled-in cells.</p>
+<ul>
+<li>If everything is fine, a green message says how many checks passed on how many files.</li>
+<li><strong>Errors</strong> are mistakes that must be fixed before running the model, such as wrong years or currency, regions without buses, undefined buses, duplicate names or text where numbers belong. They are listed in red, grouped by file.</li>
+<li><strong>Unfilled files</strong> still have cells with <code>Please fill here</code> or empty cells. They are listed below the errors, grouped by file. A new skeleton has many of them.</li>
+</ul>
+<p>File names are relative to the project's <code>input</code> folder. After fixing the data, press <strong>Check inputs</strong> again.</p>
 <h2 id="what-charts-are-displayed-in-the-tool-by-default">What charts are displayed in the tool by default<a class="headerlink" href="#what-charts-are-displayed-in-the-tool-by-default" title="Permanent link">¶</a></h2>
 <p>The available charts and sections are listed in <a href="../vis-sections-and-charts/">List of charts and sections</a> which you will be able to see all of them in the browser if your model include all sectors (power+industry+transport).</p>
 <h2 id="deploy-your-visualisation-results-to-the-web">Deploy your visualisation results to the web<a class="headerlink" href="#deploy-your-visualisation-results-to-the-web" title="Permanent link">¶</a></h2>
@@ -877,13 +920,13 @@
         
         
           
-          <a href="../vis-sections-and-charts/" class="md-footer__link md-footer__link--next" aria-label="Next: List of charts and sections">
+          <a href="../web-workspace/" class="md-footer__link md-footer__link--next" aria-label="Next: Web workspace (beta)">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                List of charts and sections
+                Web workspace (beta)
               </div>
             </div>
             <div class="md-footer__button md-icon">
@@ -993,6 +1036,8 @@
     
     
       <script src="../../assets/javascripts/bundle.50899def.min.js"></script>
+      
+        <script src="../../assets/js/gurubase-widget.js"></script>
       
     
   </body>

@@ -8,7 +8,7 @@
       
       
       
-        <link rel="canonical" href="https://agora-energiewende.org/user-guide/troubleshooting/">
+        <link rel="canonical" href="https://agoenergy.github.io/pypsa-spice/user-guide/troubleshooting/">
       
       
         <link rel="prev" href="../post-analysis/">
@@ -660,6 +660,8 @@
       
         
       
+        
+      
     
     
     
@@ -887,7 +889,7 @@
 <p>If your model is <strong>infeasible</strong> or <strong>unbounded</strong>, it often means that your input settings are leading to a situation where PyPSA can’t solve one or more objective functions. Common causes are:</p>
 <ul>
 <li>Insufficient generator capacity at a bus to meet the load across all snapshots.</li>
-<li>Must-run generators (<code>p_min_pu</code>) produce more power than the load at certain snapshots, causing excess power (i.e., power dumping).</li>
+<li>Must-run generators (<code>p_min_pu</code>) produce more power than the load at certain snapshots, causing excess power (i.e., power dumping). PyPSA-SPICE adds load dumping generators (<code>DUMPLOAD - &lt;bus&gt;</code>) to all buses except CO<sub>2</sub> buses, which absorb the excess power at a high penalty cost. When the summary tables are generated (<code>make_summary</code> rule), the buses with load shedding or load dumping are printed with the energy and the timesteps involved.</li>
 <li>Negative values assigned to capacity parameters.</li>
 <li>Maximum capacity (<code>p_nom_max</code>) is smaller than minimum capacity (<code>p_nom_min</code>).</li>
 <li>Storage units has inflow and cyclic charging (<code>cyclic_state_of_charge = True</code>) but no discharging capability.</li>
@@ -897,7 +899,7 @@
 <ul>
 <li>Run <code>pypsa.network.consistency_check()</code> to check if any warnings appear.</li>
 <li>Temporarily disable custom features or user extensions to isolate the cause.</li>
-<li>Ensure load-shedding generators are added to <em>every</em> bus.</li>
+<li>Ensure load-shedding (<code>LOSTLOAD - &lt;bus&gt;</code>) and load dumping (<code>DUMPLOAD - &lt;bus&gt;</code>) generators are added to <em>every</em> bus. Note that networks built before load dumping was introduced need to be rebuilt.</li>
 <li>Check <code>pypsa.network.generators.p_min_pu</code> to identify any must-run generators. Then verify if their generation exceeds the corresponding load in <code>pypsa.network.loads_t.p_set</code>.</li>
 <li>Compare the <code>p_nom_max</code> and <code>p_nom_min</code> values for each component to ensure they make sense (i.e., max ≥ min).</li>
 <li>Try disabling cyclic charging for storage units: <code>pypsa.network.storage_units.cyclic_state_of_charge = False</code>.</li>
@@ -1078,6 +1080,8 @@
     
     
       <script src="../../assets/javascripts/bundle.50899def.min.js"></script>
+      
+        <script src="../../assets/js/gurubase-widget.js"></script>
       
     
   </body>
