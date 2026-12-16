@@ -76,10 +76,13 @@ class ScenarioRunManagerTests(unittest.TestCase):
             "print('1 of 2 steps (50%) done', flush=True);"
             "print('2 of 2 steps (100%) done', flush=True)"
         )
-        with patch.object(
-            self.manager,
-            "_resolve_command",
-            return_value=[sys.executable, "-c", fake_snakemake],
+        with (
+            patch.dict("os.environ", {"PIXI_ENVIRONMENT_NAME": "dev"}),
+            patch.object(
+                self.manager,
+                "_resolve_command",
+                return_value=[sys.executable, "-c", fake_snakemake],
+            ),
         ):
             run = self.manager.start(
                 dataset="dataset",
@@ -121,9 +124,15 @@ class ScenarioRunManagerTests(unittest.TestCase):
         manifest = json.loads(
             (self.root / run["manifest_file"]).read_text(encoding="utf-8")
         )
-        self.assertEqual(manifest["workflow"]["environment"], "hotpot")
+        self.assertEqual(manifest["workflow"]["environment"], "dev")
         self.assertEqual(manifest["selection"]["input_scenario"], "scenario")
         self.assertIn("input/scenario/scenario_config.yaml", manifest["input_sha256"])
+
+    def test_snakemake_runs_with_the_python_of_the_app(self) -> None:
+        """Without an override, Snakemake runs in the environment of the app."""
+        with patch.dict("os.environ", {"SNAKEMAKE_COMMAND": ""}):
+            command = self.manager._resolve_command()
+        self.assertEqual(command, [sys.executable, "-m", "snakemake"])
 
     def test_run_api_starts_and_reports_a_managed_workflow(self) -> None:
         """The run API starts a workflow and reports its progress."""

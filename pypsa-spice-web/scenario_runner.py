@@ -100,15 +100,20 @@ class ScenarioRunManager:
             "sectors": [str(value) for value in base.get("sector", [])],
             "regions": [str(value) for value in (base.get("regions") or {})],
             "currency": str(base.get("currency", "")),
-            "environment": "hotpot",
+            "environment": self._environment_name(),
         }
 
     @staticmethod
-    def _hotpot_active() -> bool:
-        """Check whether the hotpot Conda environment is active."""
-        conda_environment = os.environ.get("CONDA_DEFAULT_ENV", "").strip()
-        conda_prefix = Path(os.environ.get("CONDA_PREFIX", "")).name
-        return conda_environment == "hotpot" or conda_prefix == "hotpot"
+    def _environment_name() -> str:
+        """Return the name of the environment that runs the app and the model.
+
+        Returns
+        -------
+        str
+            The pixi environment name, e.g. ``default`` or ``dev``, or the name of the
+            environment folder when the app is not started with pixi.
+        """
+        return os.environ.get("PIXI_ENVIRONMENT_NAME") or Path(sys.prefix).name
 
     def _validate_request(
         self,
@@ -165,27 +170,13 @@ class ScenarioRunManager:
             command = shlex.split(override)
             if command:
                 return command
-        if not self._hotpot_active():
-            conda = shutil.which("conda")
-            if conda:
-                return [
-                    conda,
-                    "run",
-                    "--no-capture-output",
-                    "-n",
-                    "hotpot",
-                    "snakemake",
-                ]
-            raise RunValidationError(
-                "Activate the hotpot Conda environment before running the model"
-            )
-        executable = shutil.which("snakemake")
-        if executable:
-            return [executable]
+        # run Snakemake with the Python that runs the app, so the model always uses
+        # the same environment, e.g. the pixi environment of `pixi run web`
         if importlib.util.find_spec("snakemake") is not None:
             return [sys.executable, "-m", "snakemake"]
         raise RunValidationError(
-            "Snakemake is not available in the hotpot Conda environment"
+            "Snakemake is not installed in this environment. Start the web workspace "
+            "with `pixi run web`, or from the activated `hotpot` conda environment."
         )
 
     def active(self) -> dict[str, Any] | None:
@@ -221,7 +212,7 @@ class ScenarioRunManager:
                 "snakefile": str(self.snakefile_path.relative_to(self.root)),
                 "target": self.TARGET,
                 "cores": cores,
-                "environment": "hotpot",
+                "environment": self._environment_name(),
                 "source_config": str(self.base_config_path.relative_to(self.root)),
                 "run_config": str(config_path.relative_to(self.root)),
             },

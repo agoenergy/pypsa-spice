@@ -247,7 +247,7 @@ export default function RunModel({
         <div className={styles["run-requirements"]}>
           <span>
             <CheckCircle2 aria-hidden="true" />
-            <b>{options?.environment || "hotpot"}</b> Conda environment required
+            Runs in the <b>{options?.environment || "default"}</b> environment
           </span>
           <span>
             <FileCode2 aria-hidden="true" />
