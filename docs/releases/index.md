@@ -29,6 +29,7 @@
 - Add the PyPSA-SPICE web workspace (beta) in `pypsa-spice-web/`, a React and FastAPI interface to edit model inputs, compare scenario inputs, edit scenario configurations and solver settings, run the Snakemake workflow, and explore results and custom dashboards for a local project. ([:material-source-pull:127](https://github.com/agoenergy/pypsa-spice/pull/127) by @samarthiith and @nhlong2701).
 - Add pytest tests for `build_skeleton`, run in CI. `build_skeleton` can now be called as a function without Snakemake. ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @sasa821)
 - Add the `input_consistency_check` rule, which checks a scenario's input files against `base_config.yaml`. Run it with `snakemake -c1 input_consistency_check`, or from PyPSA-SPICE-Vis and the web workspace. See [Check your input files](../getting-started/input-data/new-model.md#check-your-input-files). ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @nhlong2701)
+- Replace the PyPSA calls that are deprecated since PyPSA 1.0 and will be removed in 2.0 (`n.df`, `n.static` and `get_switchable_as_dense` from `pypsa.descriptors`) in the custom constraints and the post-analysis. Results do not change. ([:material-source-pull:166](https://github.com/agoenergy/pypsa-spice/pull/166) by @nhlong2701)
 ### Notes
 
 - **New reserve constraints and columns:** The `reserve_margin` constraint and the `r_rating` column have been replaced, so existing projects need two changes before their next run:
