@@ -441,7 +441,8 @@ def test_reserve_with_a_missing_component_type(reserve, missing_component):
     n.optimize.solve_model(solver_name="highs")
 
     reserve_capacity = sum(
-        n.static(c).p_nom_opt.sum() for c in ["Generator", "StorageUnit", "Link"]
+        n.components[c].static.p_nom_opt.sum()
+        for c in ["Generator", "StorageUnit", "Link"]
     )
     assert reserve_capacity == pytest.approx(15)
 
