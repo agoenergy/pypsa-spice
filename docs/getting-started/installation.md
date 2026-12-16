@@ -55,7 +55,7 @@ PyPSA-SPICE has several environments for different uses:
 | ----------- | --- | ------- |
 | `default` | running the model, PyPSA-SPICE-Vis and the web workspace | `pixi install` |
 | `dev` | contributing: everything in `default`, plus tests, linting and notebooks | `pixi install -e dev` |
-| `server` | only building and solving the model, e.g. on a server | `pixi install -e server --locked` |
+| `server` | only building and solving the model, e.g. on a server | `pixi install -e server` |
 | `docs` | building this documentation | installed automatically by `pixi run docs` |
 
 The most common commands are available as tasks:

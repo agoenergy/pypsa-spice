@@ -262,9 +262,9 @@ def _technology_sector_mapping(settings_path: Path) -> dict[str, str]:
         return {}
     with mapping_path.open(encoding="utf-8-sig", newline="") as handle:
         return {
-            (row.get("original_names") or "").strip(): (row.get("sector") or "")
-            .strip()
-            .lower()
+            (row.get("original_names") or "").strip(): (
+                (row.get("sector") or "").strip().lower()
+            )
             for row in csv.DictReader(handle)
             if (row.get("original_names") or "").strip()
         }

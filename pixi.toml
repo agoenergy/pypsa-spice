@@ -82,6 +82,8 @@ lint-update = { cmd = "pre-commit autoupdate", description = "Update the code ch
 ipykernel = "==6.30.0"
 
 # ----------------------------------- Documentation ------------------------------------
+# weasyprint stays at 62.3 because mkdocs-to-pdf 0.10.1 requires exactly that version,
+# and pydyf at 0.10.0 because pydyf 0.11 breaks weasyprint before version 63
 [feature.docs.dependencies]
 glib = "==2.84.3"
 mkdocs-material = "==9.6.16"
@@ -131,7 +133,11 @@ dev = { features = [
 server = { features = ["gurobi"], solve-group = "default" }
 
 # The CI environment is intended for running tests in our automation pipeline.
-ci = { features = ["lint", "test"], solve-group = "default" }
+ci = { features = ["test"], solve-group = "default" }
+
+# The lint environment only has pre-commit, to check the code in CI. The hooks install
+# their own tools, so the model packages are not needed.
+lint = { features = ["lint"], no-default-feature = true, solve-group = "default" }
 
 # The frontend environment only has Node.js, to check the web UI frontend in CI.
 frontend = { features = [
