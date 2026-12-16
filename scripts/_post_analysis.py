@@ -13,7 +13,6 @@ from _helpers import (
     plot_table,
     scaling_conversion,
 )
-from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 # ================================= NAMING CONVENTIONS =================================
 #
@@ -124,7 +123,7 @@ def get_ramp_costs(
     pd.Series
         Annual ramp costs indexed by the groupby attributes.
     """
-    df = n.df(c)
+    df = n.components[c].static
     ramp_cols = ["ramp_up_cost", "ramp_down_cost"]
     if c not in ["Generator", "Link"] or not set(ramp_cols).issubset(df.columns):
         return pd.Series(dtype=float)
@@ -2005,7 +2004,9 @@ class OutputTables(Plots):
                 & (network.loads.country == country)
             ].index
             demand_reserve = (
-                get_as_dense(network, "Load", "p_set").loc[:, load_indices].sum(axis=1)
+                network.get_switchable_as_dense("Load", "p_set")
+                .loc[:, load_indices]
+                .sum(axis=1)
             )
             demand_reserve = demand_reserve.to_frame(name="demand_reserve")
             all_generators_indices = network.generators[

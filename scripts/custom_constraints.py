@@ -27,7 +27,6 @@ import pandas as pd
 import pypsa
 import xarray as xr
 from _helpers import RENEWABLE_SHARES, FilePath
-from pypsa.descriptors import get_switchable_as_dense as get_as_dense
 
 RAMP_COST_COLUMNS = ["ramp_up_cost", "ramp_down_cost"]
 
@@ -73,18 +72,19 @@ def renewable_potential_constraint(
                 avail_potential = row[
                     "technical_potential__mw"
                 ]  # This is the maximum capacity possible per type per carrier
-                if new_asset_index in n.df(c).index:
+                if new_asset_index in n.components[c].static.index:
                     if c == "Link":
-                        avail_potential = (
-                            avail_potential
-                            / (n.df(c).loc[new_asset_index, "efficiency"])
+                        avail_potential = avail_potential / (
+                            n.components[c].static.loc[new_asset_index, "efficiency"]
                         )  # if component is link,
                         # converting technical power potential to thermal potential
-                    existing_assets = [x for x in n.df(c).index if row["name"] in x]
+                    existing_assets = [
+                        x for x in n.components[c].static.index if row["name"] in x
+                    ]
                     existing = (
-                        n.df(c)
-                        .loc[existing_assets, "p_nom"]
-                        .groupby(n.df(c)[bus])
+                        n.components[c]
+                        .static.loc[existing_assets, "p_nom"]
+                        .groupby(n.components[c].static[bus])
                         .sum()
                         .sum()
                     )  # group all existing capacity per type per carrier
@@ -96,17 +96,24 @@ def renewable_potential_constraint(
                             + f"for {existing_assets}. Please check the input again"
                         )
                     if (
-                        n.df(c).loc[new_asset_index, "p_nom_max"]
+                        n.components[c].static.loc[new_asset_index, "p_nom_max"]
                         > remain_tech_potential
                     ):
-                        n.df(c).loc[new_asset_index, "p_nom_max"] = (
-                            remain_tech_potential
-                        )
+                        n.components[c].static.loc[
+                            new_asset_index, "p_nom_max"
+                        ] = remain_tech_potential
                         # if remaining potential is small than new p_max_pu,
                         # then set the remaining potential as new p_max_pu
         check_assets = (
-            n.df(c)
-            .loc[np.where(n.df(c)["p_nom_min"] > n.df(c)["p_nom_max"], True, False)]
+            n.components[c]
+            .static.loc[
+                np.where(
+                    n.components[c].static["p_nom_min"]
+                    > n.components[c].static["p_nom_max"],
+                    True,
+                    False,
+                )
+            ]
             .index
         )
         if len(check_assets) > 0:
@@ -190,11 +197,11 @@ def capacity_factor_constraint(n: pypsa.Network, country: str, cf_dict: dict):
             f"{gen_type} - {(cf_dict[gen_type] * 100):.2f}%"
         )
         for c in ["Generator", "StorageUnit", "Link"]:
-            df = n.df(c)
+            df = n.components[c].static
             p_gen = "p" if c != "StorageUnit" else "p_dispatch"
             bus_name = "bus1" if c == "Link" else "bus"
             # Get p_max_pu
-            p_max_pu = get_as_dense(n, c, "p_max_pu")
+            p_max_pu = n.get_switchable_as_dense(c, "p_max_pu")
             if not df.empty:
                 gen = df[
                     (df.type == gen_type)
@@ -295,12 +302,14 @@ def thermal_must_run_constraint(
     load_id = n.loads[
         (n.loads.carrier == "Electricity") & (n.loads.country == country)
     ].index
-    rhs = min_must_run_ratio * get_as_dense(n, "Load", "p_set")[load_id].sum(axis=1)
+    rhs = min_must_run_ratio * n.get_switchable_as_dense("Load", "p_set")[load_id].sum(
+        axis=1
+    )
     # LHS (Left Hand Side):
     # sum of all thermal generation dispatch variables per snapshot
     lhs = 0
     for c in ["Generator", "StorageUnit", "Link"]:
-        df = n.df(c)
+        df = n.components[c].static
         if df.empty:
             continue
         p_gen = "p" if c != "StorageUnit" else "p_dispatch"
@@ -365,7 +374,7 @@ def re_pow_generation_constraint(
     # LHS (Left Hand Side): objectives of the renewable generation
     lhs = 0
     for c in ["Generator", "StorageUnit", "Link"]:
-        df = n.df(c)
+        df = n.components[c].static
         if not df.empty:
             p_gen = "p" if c != "StorageUnit" else "p_dispatch"
             bus_name = "bus1" if c == "Link" else "bus"
@@ -387,12 +396,12 @@ def re_pow_generation_constraint(
                 else:
                     lhs += (weight_gen * gen_var.mul(share)).sum().sum()
     # RHS (Right Hand Side): targeted renewable generation share
-    # (get_as_dense also includes loads with a static p_set)
+    # (get_switchable_as_dense also includes loads with a static p_set)
     load_id = n.loads[
         (n.loads.carrier == "Electricity") & (n.loads.country == country)
     ].index
     rhs = res_generation_share * (
-        get_as_dense(n, "Load", "p_set")[load_id]
+        n.get_switchable_as_dense("Load", "p_set")[load_id]
         .multiply(n.snapshot_weightings.objective, axis=0)
         .sum()
         .sum()
@@ -480,7 +489,7 @@ def add_energy_independence_constraint(
 
     # Fossil-free Generators (e.g., Solar, Wind, Hydro, Geothermal)
     for c in ["Generator", "StorageUnit"]:
-        df = n.df(c)
+        df = n.components[c].static
         if df.empty:
             continue
         p_gen = "p" if c != "StorageUnit" else "p_dispatch"
@@ -554,7 +563,7 @@ def add_maximum_power_generation_constraint(
         if year in gen_dict[gen_type].keys():
             lhs = 0
             for c in ["Generator", "StorageUnit", "Link"]:
-                df = n.df(c)
+                df = n.components[c].static
                 p_gen = "p" if c != "StorageUnit" else "p_dispatch"
                 bus_name = "bus1" if c == "Link" else "bus"
 
@@ -624,7 +633,7 @@ def add_ramp_costs(n: pypsa.Network, country: str, technologies: list):
     )
 
     for c in ["Generator", "Link"]:
-        df = n.df(c)
+        df = n.components[c].static
         missing_cols = set(RAMP_COST_COLUMNS).difference(df.columns)
         if missing_cols:
             raise KeyError(
@@ -689,10 +698,10 @@ def add_capacity_reserve(n: pypsa.Network, epsilon_load: float, country: str):
     """
     # a component type without any asset with these columns would make the code fail
     for c in ["Generator", "StorageUnit", "Link"]:
-        n.static(c)["capacity_reserve_factor"] = n.static(c).get(
+        n.components[c].static["capacity_reserve_factor"] = n.components[c].static.get(
             "capacity_reserve_factor", 0.0
         )
-        n.static(c)["country"] = n.static(c).get("country", "")
+        n.components[c].static["country"] = n.components[c].static.get("country", "")
 
     _add_capacity_reserve_constraint(n, epsilon_load, country)
 
@@ -725,13 +734,13 @@ def add_operational_reserve(
     """
     # a component type without any asset with these columns would make the code fail
     for c in ["Generator", "StorageUnit", "Link"]:
-        n.static(c)["operational_reserve_factor"] = n.static(c).get(
-            "operational_reserve_factor", 0.0
-        )
-        n.static(c)["country"] = n.static(c).get("country", "")
+        n.components[c].static["operational_reserve_factor"] = n.components[
+            c
+        ].static.get("operational_reserve_factor", 0.0)
+        n.components[c].static["country"] = n.components[c].static.get("country", "")
 
     for c in ["Generator", "StorageUnit", "Link"]:
-        df = n.df(c)
+        df = n.components[c].static
         # select index of the components
         reserve_assets = df.query("operational_reserve_factor > 0").index
         # define linopy variables for reserve
@@ -769,40 +778,44 @@ def _add_capacity_reserve_constraint(n: pypsa.Network, ep_load: float, country: 
     lhs = 0
     for c in ["Generator", "StorageUnit", "Link"]:
         fix_i = (
-            n.df(c)
-            .query("not p_nom_extendable & capacity_reserve_factor > 0")
+            n.components[c]
+            .static.query("not p_nom_extendable & capacity_reserve_factor > 0")
             .loc[lambda df: df["country"] == country]
             .index
         )
         ext_i = (
-            n.df(c)
-            .query("p_nom_extendable & capacity_reserve_factor > 0")
+            n.components[c]
+            .static.query("p_nom_extendable & capacity_reserve_factor > 0")
             .loc[lambda df: df["country"] == country]
             .index
         )
         capacity_reserve_factor = xr.DataArray(
-            n.df(c).loc[ext_i, "capacity_reserve_factor"].rename({f"{c}": f"{c}-ext"})
+            n.components[c]
+            .static.loc[ext_i, "capacity_reserve_factor"]
+            .rename({f"{c}": f"{c}-ext"})
         )
         if not fix_i.empty:
             if c == "Link":
                 fix_cap += (
-                    n.df(c)
-                    .loc[fix_i, ["capacity_reserve_factor", "p_nom", "efficiency"]]
+                    n.components[c]
+                    .static.loc[
+                        fix_i, ["capacity_reserve_factor", "p_nom", "efficiency"]
+                    ]
                     .prod(axis=1)
                     .sum()
                 )
             else:
                 fix_cap += (
-                    n.df(c)
-                    .loc[fix_i, "capacity_reserve_factor"]
-                    .mul(n.df(c).loc[fix_i, "p_nom"])
+                    n.components[c]
+                    .static.loc[fix_i, "capacity_reserve_factor"]
+                    .mul(n.components[c].static.loc[fix_i, "p_nom"])
                 ).sum()
 
         if not ext_i.empty:
             eff = None
             if c == "Link":
                 eff = xr.DataArray(
-                    n.df(c).loc[ext_i, "efficiency"],
+                    n.components[c].static.loc[ext_i, "efficiency"],
                     coords={"name": ext_i},
                     dims=["name"],
                 )
@@ -816,7 +829,9 @@ def _add_capacity_reserve_constraint(n: pypsa.Network, ep_load: float, country: 
     load_id = n.loads[
         (n.loads.carrier == "Electricity") & (n.loads.country == country)
     ].index
-    peak_load = get_as_dense(n, "Load", "p_set").loc[:, load_id].sum(axis=1).max()
+    peak_load = (
+        n.get_switchable_as_dense("Load", "p_set").loc[:, load_id].sum(axis=1).max()
+    )
     rhs = (1 + ep_load) * peak_load - fix_cap
 
     n.model.add_constraints(lhs, ">=", rhs, name=f"capacity_reserve_{country}")
@@ -853,7 +868,7 @@ def _add_operational_reserve_constraint(
     # reserve margin of asset g at time t
     lhs = 0
     for c in ["Generator", "StorageUnit", "Link"]:
-        df = n.df(c)
+        df = n.components[c].static
         # select index of the components
         reserve_asset_indexes = (
             df.query("operational_reserve_factor > 0")
@@ -922,7 +937,7 @@ def _add_operational_reserve_constraint(
     load_id = n.loads[
         (n.loads.carrier == "Electricity") & (n.loads.country == country)
     ].index
-    demand = get_as_dense(n, "Load", "p_set").loc[:, load_id].sum(axis=1)
+    demand = n.get_switchable_as_dense("Load", "p_set").loc[:, load_id].sum(axis=1)
 
     # VRES potential of non extendable generators
     capacity_factor_fix = n.generators_t.p_max_pu[vres_i.difference(ext_i)]
@@ -944,7 +959,7 @@ def _update_capacity_constraint_non_link(n: pypsa.Network, country: str):
     """
     for c in ["Generator", "StorageUnit"]:
         print(f"....updating capacity constraint for {c.lower()}s in {country}")
-        df = n.df(c)
+        df = n.components[c].static
         p_gen = "p" if c != "StorageUnit" else "p_dispatch"
         # select index of the components
         reserve_asset_indices, ext_i, fix_i = __get_reserve_asset_indices(df, country)
@@ -953,7 +968,7 @@ def _update_capacity_constraint_non_link(n: pypsa.Network, country: str):
         dispatch = n.model[f"{c}-{p_gen}"].loc[:, reserve_asset_indices]
         reserve = n.model[f"{c}-r"].loc[:, reserve_asset_indices]
         # Get p_max_pu
-        p_max_pu = get_as_dense(n, c, "p_max_pu")
+        p_max_pu = n.get_switchable_as_dense(c, "p_max_pu")
 
         if not ext_i.empty:
             capacity_variable = n.model[f"{c}-p_nom"].sel(name=ext_i)
@@ -996,7 +1011,7 @@ def _update_capacity_constraint_links(n: pypsa.Network, country: str):
         Country for which the constraint is applied.
     """
     print(f"....updating capacity constraint for links in {country}")
-    df = n.df("Link")
+    df = n.components["Link"].static
     # select index of the components
     reserve_asset_indices, ext_i, fix_i = __get_reserve_asset_indices(df, country)
     if reserve_asset_indices.empty:
@@ -1010,7 +1025,7 @@ def _update_capacity_constraint_links(n: pypsa.Network, country: str):
         dims=["name"],
     )
     # Get p_max_pu
-    p_max_pu = get_as_dense(n, "Link", "p_max_pu")
+    p_max_pu = n.get_switchable_as_dense("Link", "p_max_pu")
     if not ext_i.empty:
         # variable assets
         capacity_variable = n.model["Link-p_nom"].sel(name=ext_i)
@@ -1045,7 +1060,7 @@ def _update_storage_reserve_constraint(n: pypsa.Network, country: str):
     """
     print(f"....updating state of charge constraint for storage assets in {country}")
     # constraining soc for StorageUnit components
-    df = n.df("StorageUnit")
+    df = n.components["StorageUnit"].static
     reserve_asset_indexes = (
         df.query("operational_reserve_factor > 0")
         .loc[lambda df: df["country"] == country]
@@ -1064,7 +1079,7 @@ def _update_storage_reserve_constraint(n: pypsa.Network, country: str):
         )
 
     # constraining soc for links plus store buses
-    df = n.df("Link")
+    df = n.components["Link"].static
     reserve_asset_indexes = (
         df.query('operational_reserve_factor > 0 & carrier == "Electricity"')
         .loc[lambda df: df["country"] == country]
@@ -1099,12 +1114,12 @@ def _update_storage_reserve_constraint(n: pypsa.Network, country: str):
 
 
 def __get_reserve_asset_indices(df: pd.DataFrame, country: str) -> pd.Index:
-    """Filter reserve assets from n.df(c).
+    """Filter reserve assets from n.components[c].static.
 
     Parameters
     ----------
     df : pd.DataFrame
-        n.df(c) with c is pypsa component
+        n.components[c].static with c is pypsa component
     country : str
         Country for which the constraint is applied.
 
@@ -1127,12 +1142,12 @@ def __get_reserve_asset_indices(df: pd.DataFrame, country: str) -> pd.Index:
 
 
 def __get_asset_indices(df: pd.DataFrame) -> pd.Index:
-    """Filter reserve assets from n.df(c).
+    """Filter reserve assets from n.components[c].static.
 
     Parameters
     ----------
     df : pd.DataFrame
-        n.df(c) with c is pypsa component
+        n.components[c].static with c is pypsa component
 
     Returns
     -------

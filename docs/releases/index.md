@@ -30,6 +30,7 @@
 - Add pytest tests for `build_skeleton`, run in CI. `build_skeleton` can now be called as a function without Snakemake. ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @sasa821)
 - Add the `input_consistency_check` rule, which checks a scenario's input files against `base_config.yaml`. Run it with `snakemake -c1 input_consistency_check`, or from PyPSA-SPICE-Vis and the web workspace. See [Check your input files](../getting-started/input-data/new-model.md#check-your-input-files). ([:material-source-pull:144](https://github.com/agoenergy/pypsa-spice/pull/144) by @nhlong2701)
 - Switch from conda/mamba to [pixi](https://pixi.sh). Replace black, isort, flake8 and pyupgrade with [ruff](https://docs.astral.sh/ruff/), and update pylint to 4.1.5. Add [Renovate](https://docs.renovatebot.com) to open pull requests for new versions of the GitHub Actions, pre-commit hooks and web frontend packages. ([:material-source-pull:159](https://github.com/agoenergy/pypsa-spice/pull/159) by @sasa821)
+- Replace the PyPSA calls that are deprecated since PyPSA 1.0 and will be removed in 2.0 (`n.df`, `n.static` and `get_switchable_as_dense` from `pypsa.descriptors`) in the custom constraints and the post-analysis. Results do not change. ([:material-source-pull:167](https://github.com/agoenergy/pypsa-spice/pull/167) by @nhlong2701)
 
 ### Notes
 
