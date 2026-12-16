@@ -25,9 +25,9 @@ tsam = "==2.3.9"
 xarray = "==2025.8.0"
 
 [tasks]
-build-skeleton = "snakemake -c1 build_skeleton"
-check-inputs = "snakemake -c1 input_consistency_check"
-solve = "snakemake -call"
+build-skeleton = { cmd = "snakemake -c1 build_skeleton", description = "Create the input file templates" }
+check-inputs = { cmd = "snakemake -c1 input_consistency_check", description = "Check the input files for mistakes" }
+solve = { cmd = "snakemake -call", description = "Build and solve the model" }
 
 # ----------------------------------- Gurobi solver ------------------------------------
 [feature.gurobi.dependencies]
@@ -43,7 +43,7 @@ streamlit-extras = "==1.5.0"
 streamlit-js-eval = "==0.1.7"
 
 [feature.vis.tasks]
-vis = "streamlit run pypsa-spice-vis/main.py"
+vis = { cmd = "streamlit run pypsa-spice-vis/main.py", description = "Open PyPSA-SPICE-Vis" }
 
 # ---------------------------------- Web UI: backend -----------------------------------
 [feature.web-backend.dependencies]
@@ -52,30 +52,30 @@ uvicorn-standard = "==0.54.0"
 
 # the backend builds and serves the frontend, so these tasks also need web-frontend
 [feature.web-backend.tasks]
-web = "python pypsa-spice-web/app.py"
-web-dev = "python pypsa-spice-web/app.py --dev"
+web = { cmd = "python pypsa-spice-web/app.py", description = "Open the web workspace" }
+web-dev = { cmd = "python pypsa-spice-web/app.py --dev", description = "Open the web workspace in development mode" }
 
 # ---------------------------------- Web UI: frontend ----------------------------------
 [feature.web-frontend.dependencies]
 nodejs = "==22.23.5"
 
 [feature.web-frontend.tasks]
-frontend-check = { cmd = "npm ci && npm run format:check && npm test && npm run build", cwd = "pypsa-spice-web/frontend" }
+frontend-check = { cmd = "npm ci && npm run format:check && npm test && npm run build", cwd = "pypsa-spice-web/frontend", description = "Test and build the web workspace interface" }
 
 # -------------------------------------- Testing ---------------------------------------
 [feature.test.dependencies]
 pytest = "==9.1.1"
 
 [feature.test.tasks]
-test = "python -m pytest"
+test = { cmd = "python -m pytest", description = "Run the tests" }
 
 # ------------------------------- Linting and formatting -------------------------------
 [feature.lint.dependencies]
 pre-commit = "==4.3.0"
 
 [feature.lint.tasks]
-lint = "pre-commit run --all-files"
-lint-update = "pre-commit autoupdate"
+lint = { cmd = "pre-commit run --all-files", description = "Check and format the code" }
+lint-update = { cmd = "pre-commit autoupdate", description = "Update the code checking tools" }
 
 # ------------------------------------- Notebooks --------------------------------------
 [feature.notebook.dependencies]
@@ -97,9 +97,10 @@ mkdocs-awesome-pages-plugin = "==2.10.0"
 mkdocs-to-pdf = "==0.10.1"
 
 [feature.docs.tasks]
-docs = "mkdocs serve -a 127.0.0.1:8001"
-docs-build = "mkdocs build"
-docs-pdf = { cmd = "mkdocs build", env = { BUILD_PDF = "1" } }
+docs = { cmd = "mkdocs serve -a 127.0.0.1:8001", description = "Preview the documentation" }
+docs-build = { cmd = "mkdocs build", description = "Build the documentation website" }
+docs-pdf = { cmd = "mkdocs build", env = { BUILD_PDF = "1" }, description = "Build the documentation website and PDF" }
+docs-deploy = { cmd = "mkdocs gh-deploy", description = "Publish the documentation to GitHub Pages" }
 
 # --------------------------------- Environment groups ---------------------------------
 [environments]
