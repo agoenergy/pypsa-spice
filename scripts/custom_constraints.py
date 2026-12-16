@@ -74,8 +74,13 @@ def renewable_potential_constraint(
                 ]  # This is the maximum capacity possible per type per carrier
                 if new_asset_index in n.components[c].static.index:
                     if c == "Link":
-                        avail_potential = avail_potential / (
-                            n.components[c].static.loc[new_asset_index, "efficiency"]
+                        avail_potential = (
+                            avail_potential
+                            / (
+                                n.components[c].static.loc[
+                                    new_asset_index, "efficiency"
+                                ]
+                            )
                         )  # if component is link,
                         # converting technical power potential to thermal potential
                     existing_assets = [
@@ -99,9 +104,9 @@ def renewable_potential_constraint(
                         n.components[c].static.loc[new_asset_index, "p_nom_max"]
                         > remain_tech_potential
                     ):
-                        n.components[c].static.loc[
-                            new_asset_index, "p_nom_max"
-                        ] = remain_tech_potential
+                        n.components[c].static.loc[new_asset_index, "p_nom_max"] = (
+                            remain_tech_potential
+                        )
                         # if remaining potential is small than new p_max_pu,
                         # then set the remaining potential as new p_max_pu
         check_assets = (
