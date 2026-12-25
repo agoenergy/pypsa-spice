@@ -153,6 +153,31 @@ def get_ramp_costs(
     return asset_costs.groupby([df.loc[costs.index, col] for col in groupby]).sum()
 
 
+def get_model_year_snapshots(n: pypsa.Network, year: int) -> pd.DatetimeIndex:
+    """Move the network's snapshots to the model year, keeping their real time.
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        PyPSA network
+    year : int
+        Model year
+
+    Returns
+    -------
+    pd.DatetimeIndex
+        Snapshots of the network in the model year
+    """
+    # Snapshots are in the weather year (e.g. 2025), also for later model years
+    snapshots = pd.DatetimeIndex(n.snapshots)
+    # Time since the start of the weather year, e.g. 2025-06-06 10:00 -> 156 days 10 h
+    time_since_year_start = snapshots - pd.Timestamp(f"{snapshots[0].year}-01-01")
+    # Add it to the start of the model year:
+    # e.g. 2030-01-01 + 156 days 10 h -> 2030-06-06 10:00
+    # This approach also works for a leap weather year
+    return pd.DatetimeIndex(pd.Timestamp(f"{year}-01-01") + time_since_year_start)
+
+
 # ======================================= CLASSES ======================================
 
 
@@ -1493,7 +1518,7 @@ class OutputTables(Plots):
 
         return final_df
 
-    def pow_gen_by_type_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def pow_gen_by_type_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly power generation (i.e., dispatch) by country and type.
 
         << Unit: MW >>
@@ -1502,9 +1527,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -1548,9 +1570,7 @@ class OutputTables(Plots):
             ]
             country_df = (country_df.loc[:, ~(country_df == 0).all(axis=0)]).round(1)
             country_df = country_df.reset_index()
-            country_df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(country_df), freq=f"{nth_hour}h"
-            )
+            country_df["snapshot"] = get_model_year_snapshots(n, year)
 
             country_df = pd.melt(
                 country_df, id_vars=["snapshot"], var_name="technology"
@@ -1562,18 +1582,13 @@ class OutputTables(Plots):
             all_countries_df = pd.concat([all_countries_df, country_df], axis=0)
         return all_countries_df
 
-    def pow_marginal_price_by_region_hourly(
-        self, year: int, nth_hour: int
-    ) -> pd.DataFrame:
+    def pow_marginal_price_by_region_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly marginal price of electricity by country and region.
 
         Parameters
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -1589,9 +1604,7 @@ class OutputTables(Plots):
             marginal_price = n.buses_t.marginal_price[bus_id]
             marginal_price.columns = marginal_price.columns.str.split("_").str[1]
             final_df = marginal_price.reset_index()
-            final_df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(final_df), freq=f"{nth_hour}h"
-            )
+            final_df["snapshot"] = get_model_year_snapshots(n, year)
             final_df = pd.melt(
                 final_df, id_vars=["snapshot"], var_name="region"
             ).set_index("snapshot")
@@ -1600,7 +1613,7 @@ class OutputTables(Plots):
             all_countries_df = pd.concat([all_countries_df, final_df], axis=0)
         return all_countries_df
 
-    def pow_nodal_flow_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def pow_nodal_flow_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly nodal power flow between regions.
 
         << Unit: MW >>
@@ -1609,9 +1622,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -1643,16 +1653,12 @@ class OutputTables(Plots):
             flows, var_name="snapshot", value_name="value", ignore_index=False
         ).reset_index()
         flows = flows.sort_values(by=["flow", "snapshot"]).set_index("flow")
-        time_range = pd.date_range(
-            start=f"{year}-01-01",
-            periods=int(len(flows) / number_of_flows),
-            freq=f"{nth_hour}h",
-        )
+        time_range = get_model_year_snapshots(n, year)
         flows["snapshot"] = np.tile(time_range, number_of_flows)
 
         return flows
 
-    def pow_gen_by_type_region_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def pow_gen_by_type_region_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly power dispatch by country and region.
 
         << Unit: MW >>
@@ -1661,9 +1667,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -1736,11 +1739,7 @@ class OutputTables(Plots):
                 ]
             ).round(1)
             region_generation_dispatch = region_generation_dispatch.reset_index()
-            region_generation_dispatch["snapshot"] = pd.date_range(
-                start=f"{year}-01-01",
-                periods=len(region_generation_dispatch),
-                freq=f"{nth_hour}h",
-            )
+            region_generation_dispatch["snapshot"] = get_model_year_snapshots(n, year)
             region_generation_dispatch = region_generation_dispatch.set_index(
                 "snapshot"
             )
@@ -1763,11 +1762,7 @@ class OutputTables(Plots):
                 .T
             )
             interconnector_flows = interconnector_flows.reset_index()
-            interconnector_flows["snapshot"] = pd.date_range(
-                start=f"{year}-01-01",
-                periods=len(interconnector_flows),
-                freq=f"{nth_hour}h",
-            )
+            interconnector_flows["snapshot"] = get_model_year_snapshots(n, year)
             interconnector_flows = interconnector_flows.set_index("snapshot")
 
             # flip the flows dataframe
@@ -1920,7 +1915,7 @@ class OutputTables(Plots):
             all_countries_flh = pd.concat([all_countries_flh, flh_df], axis=0)
         return all_countries_flh.set_index(["country", "technology"])
 
-    def pow_reserve_by_type_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def pow_reserve_by_type_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly reserve by country and type.
 
         << Unit: MW >>
@@ -1929,9 +1924,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -2023,9 +2015,7 @@ class OutputTables(Plots):
             country_reserve = pd.concat(
                 [reserve_time_series, demand_reserve, vre_reserve], axis=1
             )
-            country_reserve.index = pd.date_range(
-                start=f"{year}-01-01", periods=len(country_reserve), freq=f"{nth_hour}h"
-            )
+            country_reserve.index = get_model_year_snapshots(network, year)
             country_reserve.index.name = "snapshot"
             country_reserve["country"] = country
             country_reserve = country_reserve.set_index("country", append=True)
@@ -2063,7 +2053,7 @@ class OutputTables(Plots):
             data = pd.concat([data, ratio])
         return data
 
-    def pow_bats_charging_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def pow_bats_charging_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly battery charging profile and state of charge by country.
 
         << Unit: MWh >>
@@ -2071,9 +2061,7 @@ class OutputTables(Plots):
         Parameters
         ----------
         year : int
-            _description_
-        nth_hour : int
-            _description_
+            year of interest
 
         Returns
         -------
@@ -2156,9 +2144,7 @@ class OutputTables(Plots):
                 df["state_of_charge"] = pd.DataFrame(battery_state_of_charge)
                 df = df.reset_index()
 
-            df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(df), freq=f"{nth_hour}h"
-            )
+            df["snapshot"] = get_model_year_snapshots(n, year)
             df = pd.melt(df, id_vars=["snapshot"], var_name="status").set_index(
                 "snapshot"
             )
@@ -2168,18 +2154,13 @@ class OutputTables(Plots):
 
         return all_countries_df
 
-    def pow_battery_flows_by_region_hourly(
-        self, year: int, nth_hour: int
-    ) -> pd.DataFrame:
+    def pow_battery_flows_by_region_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly battery flow by country.
 
         Parameters
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -2203,9 +2184,7 @@ class OutputTables(Plots):
             discharging.index.name = "bus"
             flow = pd.concat([charging, discharging], axis=0).groupby("bus").sum().T
             flow = flow.reset_index()
-            flow["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(flow), freq=f"{nth_hour}h"
-            )
+            flow["snapshot"] = get_model_year_snapshots(n, year)
             flow = (
                 pd.melt(flow, id_vars=["snapshot"], var_name="flow")
                 .replace("_HVELEC", "", regex=True)
@@ -2216,16 +2195,13 @@ class OutputTables(Plots):
 
         return all_country_df.set_index("country", append=True)
 
-    def pow_hphs_flows_by_region_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def pow_hphs_flows_by_region_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly hydro pumped-storage flow by country.
 
         Parameters
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -2249,9 +2225,7 @@ class OutputTables(Plots):
             discharging.index.name = "bus"
             flow = pd.concat([charging, discharging], axis=0).groupby("bus").sum().T
             flow = flow.reset_index()
-            flow["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(flow), freq=f"{nth_hour}h"
-            )
+            flow["snapshot"] = get_model_year_snapshots(n, year)
             flow = (
                 pd.melt(flow, id_vars=["snapshot"], var_name="flow")
                 .replace("_HVELEC", "", regex=True)
@@ -2263,7 +2237,7 @@ class OutputTables(Plots):
         return all_country_df.set_index("country", append=True)
 
     # Electricity hourly load by sector (MW)
-    def pow_elec_load_by_sector_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def pow_elec_load_by_sector_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly electricity load by sector and country.
 
         << Unit: MW >>
@@ -2272,9 +2246,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -2314,12 +2285,10 @@ class OutputTables(Plots):
                 [country_load_df, flexible_industry_heat_load], axis=1
             ).reset_index()
 
-            country_load_df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(country_load_df), freq=f"{nth_hour}h"
-            )
+            country_load_df["snapshot"] = get_model_year_snapshots(n, year)
 
             # # Flexible EV charging load
-            ev_charging_load = self.tran_load_charging_all_hourly(year, nth_hour)
+            ev_charging_load = self.tran_load_charging_all_hourly(year)
             ev_charging_load = ev_charging_load[
                 ev_charging_load["country"] == country
             ].drop("country", axis=1)
@@ -3013,7 +2982,7 @@ class OutputTables(Plots):
 
         return final_df
 
-    def ind_gen_by_type_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def ind_gen_by_type_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly industrial generation by country and type.
 
         << Unit: MW >>
@@ -3022,9 +2991,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -3090,11 +3056,7 @@ class OutputTables(Plots):
                 country_dispatch_df.loc[:, (country_dispatch_df != 0).all(axis=0)]
             ).round(1)
             country_dispatch_df = country_dispatch_df.reset_index()
-            country_dispatch_df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01",
-                periods=len(country_dispatch_df),
-                freq=f"{nth_hour}h",
-            )
+            country_dispatch_df["snapshot"] = get_model_year_snapshots(network, year)
 
             storage_cols = list(
                 country_dispatch_df.columns.get_level_values("type").str.contains(
@@ -3352,7 +3314,7 @@ class OutputTables(Plots):
 
         return final_df
 
-    def ind_lh_gen_by_type_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def ind_lh_gen_by_type_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly low-heat industrial generation by country and type.
 
         << Unit: MWh >>
@@ -3361,9 +3323,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -3415,9 +3374,7 @@ class OutputTables(Plots):
 
             country_df = (country_df.loc[:, (country_df != 0).all(axis=0)]).round(1)
             country_df = country_df.reset_index()
-            country_df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(country_df), freq=f"{nth_hour}h"
-            )
+            country_df["snapshot"] = get_model_year_snapshots(network, year)
             storage_columns = list(country_df.columns.str.contains("_STORE"))
             country_df[country_df.columns[storage_columns]] *= -1
 
@@ -3428,7 +3385,7 @@ class OutputTables(Plots):
             all_countries_df = pd.concat([all_countries_df, melted_df])
         return all_countries_df.set_index("country", append=True)
 
-    def ind_hh_gen_by_type_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def ind_hh_gen_by_type_hourly(self, year: int) -> pd.DataFrame:
         """Calculate hourly high-heat industrial generation by country and type.
 
         << Unit: MWh >>
@@ -3437,9 +3394,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -3491,9 +3445,7 @@ class OutputTables(Plots):
 
             country_df = (country_df.loc[:, (country_df != 0).all(axis=0)]).round(1)
             country_df = country_df.reset_index()
-            country_df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(country_df), freq=f"{nth_hour}h"
-            )
+            country_df["snapshot"] = get_model_year_snapshots(network, year)
 
             storage_columns = list(country_df.columns.str.contains("_STORE"))
             country_df[country_df.columns[storage_columns]] *= -1
@@ -3659,7 +3611,7 @@ class OutputTables(Plots):
             final_df = pd.concat([final_df, df], axis=0)
         return final_df
 
-    def tran_load_charging_all_hourly(self, year: int, nth_hour: int) -> pd.DataFrame:
+    def tran_load_charging_all_hourly(self, year: int) -> pd.DataFrame:
         """Calculate total EV load and total charging for all regions combined.
 
         << Unit: MW >>
@@ -3668,9 +3620,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -3720,9 +3669,7 @@ class OutputTables(Plots):
             df["store_discharge"] = pd.DataFrame(store_discharge)
             df["state_of_charge"] = pd.DataFrame(store_soc)
             df = df.reset_index()
-            df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(df), freq=f"{nth_hour}h"
-            )
+            df["snapshot"] = get_model_year_snapshots(n, year)
             df = pd.melt(df, id_vars=["snapshot"], var_name="status").set_index(
                 "snapshot"
             )
@@ -3731,9 +3678,7 @@ class OutputTables(Plots):
         return df_all
 
     # EV charging profile and load all regions combined (in MW)
-    def tran_load_charging_all_hourly_by_type(
-        self, year: int, nth_hour: int
-    ) -> pd.DataFrame:
+    def tran_load_charging_all_hourly_by_type(self, year: int) -> pd.DataFrame:
         """Calculate total EV load and total charging for all regions combined by type.
 
         << Unit: MW >>
@@ -3742,9 +3687,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -3813,9 +3755,10 @@ class OutputTables(Plots):
                 .reset_index()
                 .rename({"level_1": "type"}, axis=1)
             )
-            df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(df), freq=f"{nth_hour}h"
+            snapshot_map = pd.Series(
+                get_model_year_snapshots(n, year), index=pd.DatetimeIndex(n.snapshots)
             )
+            df["snapshot"] = df["snapshot"].map(snapshot_map)
             df = pd.melt(df, id_vars=["snapshot", "type"], var_name="status").set_index(
                 "snapshot"
             )
@@ -3823,9 +3766,7 @@ class OutputTables(Plots):
             df_all = pd.concat([df_all, df], axis=0)
         return df_all
 
-    def tran_load_charging_all_hourly_by_region(
-        self, year: int, nth_hour: int
-    ) -> pd.DataFrame:
+    def tran_load_charging_all_hourly_by_region(self, year: int) -> pd.DataFrame:
         """Calculate total EV load and charging for all regions combined by region.
 
         << Unit: MW >>
@@ -3834,9 +3775,6 @@ class OutputTables(Plots):
         ----------
         year : int
             year of interest
-        nth_hour : int
-            frequency of the time series in hours (e.g., 1 for hourly, 3 for every
-            3 hours)
 
         Returns
         -------
@@ -3905,9 +3843,10 @@ class OutputTables(Plots):
                 .reset_index()
                 .rename({"level_1": "region"}, axis=1)
             )
-            df["snapshot"] = pd.date_range(
-                start=f"{year}-01-01", periods=len(df), freq=f"{nth_hour}h"
+            snapshot_map = pd.Series(
+                get_model_year_snapshots(n, year), index=pd.DatetimeIndex(n.snapshots)
             )
+            df["snapshot"] = df["snapshot"].map(snapshot_map)
             df = pd.melt(
                 df, id_vars=["snapshot", "region"], var_name="status"
             ).set_index("snapshot")
