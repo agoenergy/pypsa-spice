@@ -11,7 +11,7 @@
 - Replace all `StorageUnit` components with `Store` components, as PyPSA will deprecate `StorageUnit`.
 
 ### Fixed
-
+- Fix wrong timestamps in hourly output tables. They now use the real snapshots, so values after the peak hour added by `nth_hour` are no longer labelled too late, and `clustered` runs show the real dates of the representative days. ([:material-source-pull:172](https://github.com/agoenergy/pypsa-spice/pull/172) by @sasa821)
 
 ### Changed
 
