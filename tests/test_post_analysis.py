@@ -7,7 +7,7 @@
 import pandas as pd
 from _post_analysis import get_model_year_snapshots  # from scripts/
 
-from tests.test_custom_constraints import base_network
+from tests.networks import base_network
 
 
 def test_model_year_snapshots_with_uneven_steps():
