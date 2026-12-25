@@ -92,17 +92,11 @@ if __name__ == "__main__":
     if "t" not in snakemake.wildcards.sector:
         summary_methods = [func for func in summary_methods if "tran_" not in func]
 
-    resolution = scenario_configs["scenario_configs"]["resolution"]
-    if resolution["method"] == "nth_hour":
-        NTH_HOUR = resolution["stepsize"]
-    else:  # clustered method
-        NTH_HOUR = 1
-
     # Extracting output table of each method
     for method in summary_methods:
         # If hourly in method's name, define year parameter
         if "hourly" in method:
-            df = getattr(ot, method)(year=selected_year, nth_hour=NTH_HOUR)
+            df = getattr(ot, method)(year=selected_year)
         else:
             df = getattr(ot, method)()
         # save table as csv to year folder with name same as the method's name
